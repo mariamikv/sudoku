@@ -12,6 +12,38 @@ Spec: [`openspec/changes/add-mvp-sudoku-game`](../openspec/changes/add-mvp-sudok
 | `store` | Versioned `game.json`, atomic write (tmp + fsync + rename), validation on load |
 | `game` | `Game` = session + write-through save; the type the FFI layer will wrap |
 
+## Crates
+
+| Crate | Role |
+|---|---|
+| `sudoku-core` | Pure Rust logic (modules above) |
+| `sudoku-ffi` | UniFFI wrapper: `GameController` (thread-safe) → `GameSnapshot`; builds `cdylib` (Android) + `staticlib` (iOS) |
+| `uniffi-bindgen` | The bindgen CLI pinned to the same UniFFI version (`=0.33.0`) |
+
+## Mobile API (generated)
+
+```kotlin
+// Kotlin: io.github.mariamikv.sudoku.core
+val game = GameController(context.filesDir.absolutePath)
+var s: GameSnapshot = game.select(40u)   // also: enter(d), restart(), newGame(), snapshot()
+```
+```swift
+// Swift (SudokuCore.swift + SudokuCore.xcframework)
+let game = GameController(storageDir: appSupportURL.path)
+var s = game.enter(digit: 5)
+```
+`GameSnapshot`: `cells`, `givens`, `selected`, `mistakes`, `maxMistakes`, `status`,
+`actions`, `lastError`, `errorSeq`, `remaining`. Call `newGame()` off the main thread.
+
+## Building for mobile
+
+```sh
+scripts/gen-bindings.sh [kotlin|swift|all]   # bindings only (any OS)
+scripts/build-android.sh                     # needs ANDROID_NDK_HOME + cargo-ndk
+scripts/build-ios.sh                         # macOS + Xcode
+```
+Generated bindings, `.so` files and the XCFramework are git-ignored. Regenerate them after changing `sudoku-ffi`.
+
 ## Commands
 
 ```sh

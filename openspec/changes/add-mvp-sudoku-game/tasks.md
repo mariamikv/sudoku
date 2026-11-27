@@ -1,7 +1,7 @@
 ## 1. Repository & toolchain
-- [x] 1.1 Create `core/` Cargo workspace with `sudoku-core` (lib) — `sudoku-ffi` crate is added in 5.1
+- [x] 1.1 Create `core/` Cargo workspace with `sudoku-core` (lib), `sudoku-ffi` (cdylib + staticlib) and a pinned `uniffi-bindgen` CLI
 - [ ] 1.2 Add Rust targets: `aarch64-linux-android armv7-linux-androideabi x86_64-linux-android aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`
-- [ ] 1.3 Install `cargo-ndk`. Pin `uniffi` version in the workspace
+- [ ] 1.3 Install `cargo-ndk` (on the Android build machine). `uniffi` pinned to `=0.33.0` ✓
 - [x] 1.4 Release profile: `lto`, `opt-level="s"`, `strip`, `panic="abort"`
 - [ ] 1.5 CI: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, benches
 
@@ -28,10 +28,10 @@
 - [x] 4.4 Tests: round-trip, corrupt JSON, wrong length, givens/solution mismatch, tmp leftover
 
 ## 5. FFI layer
-- [ ] 5.1 `GameController` UniFFI object (Mutex<Session> + Store), records and enums
-- [ ] 5.2 `scripts/gen-bindings.sh` → Kotlin + Swift sources
-- [ ] 5.3 `scripts/build-android.sh` → `android/app/src/main/jniLibs/<abi>/libsudoku_ffi.so`
-- [ ] 5.4 `scripts/build-ios.sh` → `ios/SudokuCore.xcframework`
+- [x] 5.1 `GameController` UniFFI object (Mutex<Session> + Store), records and enums
+- [x] 5.2 `scripts/gen-bindings.sh` → Kotlin + Swift sources
+- [x] 5.3 (written; first run needs NDK) `scripts/build-android.sh` → `android/app/src/main/jniLibs/<abi>/libsudoku_ffi.so`
+- [x] 5.4 (written; first run needs macOS) `scripts/build-ios.sh` → `ios/SudokuCore.xcframework`
 
 ## 6. Android (Jetpack Compose)
 - [ ] 6.1 Gradle project, Compose BOM, Material 3, JNA dependency for UniFFI

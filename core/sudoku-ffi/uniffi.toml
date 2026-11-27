@@ -1,0 +1,13 @@
+# UniFFI binding generator settings (read in library mode via cargo metadata).
+
+[bindings.kotlin]
+package_name = "io.github.mariamikv.sudoku.core"
+cdylib_name = "sudoku_ffi"
+
+[bindings.swift]
+# Swift wrapper file: SudokuCore.swift. The C header and modulemap form the
+# SudokuCoreFFI clang module, which the XCFramework exposes.
+module_name = "SudokuCore"
+ffi_module_name = "SudokuCoreFFI"
+ffi_module_filename = "SudokuCoreFFI"
+generate_module_map = true

@@ -1,5 +1,5 @@
 [workspace]
-members = ["sudoku-core"]
+members = ["sudoku-core", "sudoku-ffi", "uniffi-bindgen"]
 # Resolver 3 picks dependency versions compatible with `rust-version` (1.75).
 # Cargo.lock also pins the dev-only crates proptest 1.5, tempfile 3.10,
 # is-terminal 0.4.12 and winapi-util 0.1.8. Newer versions pull windows-sys
@@ -11,6 +11,11 @@ resolver = "3"
 edition = "2021"
 rust-version = "1.75"
 publish = false
+
+[workspace.dependencies]
+# Exact pin: the generated Kotlin/Swift bindings must match the scaffolding version.
+uniffi = "=0.33.0"
+sudoku-core = { path = "sudoku-core" }
 
 # Mobile release builds: small and fast. `panic = "abort"` is ignored by the
 # test and bench profiles, so tests still report panics normally.

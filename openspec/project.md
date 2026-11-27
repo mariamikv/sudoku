@@ -22,7 +22,8 @@ sudoku/
 ├── openspec/                 # specs and change proposals (this folder)
 ├── core/                     # Cargo workspace
 │   ├── sudoku-core/          # pure Rust: board, solver, generator, game, store
-│   └── sudoku-ffi/           # UniFFI wrapper (cdylib + staticlib)
+│   ├── sudoku-ffi/           # UniFFI wrapper (cdylib + staticlib)
+│   └── uniffi-bindgen/       # bindgen CLI pinned to the same UniFFI version
 ├── android/                  # Gradle project, :app module (Compose)
 ├── ios/                      # Xcode project (SwiftUI)
 └── scripts/                  # build-android.sh, build-ios.sh, gen-bindings.sh

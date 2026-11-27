@@ -23,7 +23,7 @@ xcuserdata/
 /ios/*.xcframework/
 
 # Generated UniFFI bindings
-/android/app/src/main/java/uniffi/
+/android/app/src/main/java/io/github/mariamikv/sudoku/core/
 /ios/Generated/
 
 # OS / editors
