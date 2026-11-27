@@ -3,7 +3,7 @@
 - [~] 1.2 Add Rust targets: `aarch64-linux-android armv7-linux-androideabi x86_64-linux-android aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios` — Android targets ✓ (iOS targets: added by build-ios.sh on macOS)
 - [x] 1.3 Install `cargo-ndk` (4.1.2). `uniffi` pinned to `=0.33.0`
 - [x] 1.4 Release profile: `lto`, `opt-level="s"`, `strip`, `panic="abort"`
-- [ ] 1.5 CI: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, benches
+- [x] 1.5 CI: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, benches (`.github/workflows/rust.yml`: bench build + release timing gate)
 
 ## 2. sudoku-engine (Rust)
 - [x] 2.1 `Board` type: `[u8; 81]` + row/col/box `u16` masks; `place`/`unplace`/`candidates`
