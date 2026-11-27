@@ -1,7 +1,7 @@
 ## 1. Repository & toolchain
 - [x] 1.1 Create `core/` Cargo workspace with `sudoku-core` (lib), `sudoku-ffi` (cdylib + staticlib) and a pinned `uniffi-bindgen` CLI
-- [ ] 1.2 Add Rust targets: `aarch64-linux-android armv7-linux-androideabi x86_64-linux-android aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`
-- [ ] 1.3 Install `cargo-ndk` (on the Android build machine). `uniffi` pinned to `=0.33.0` ✓
+- [~] 1.2 Add Rust targets: `aarch64-linux-android armv7-linux-androideabi x86_64-linux-android aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios` — Android targets ✓ (iOS targets: added by build-ios.sh on macOS)
+- [x] 1.3 Install `cargo-ndk` (4.1.2). `uniffi` pinned to `=0.33.0`
 - [x] 1.4 Release profile: `lto`, `opt-level="s"`, `strip`, `panic="abort"`
 - [ ] 1.5 CI: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, benches
 
@@ -30,18 +30,18 @@
 ## 5. FFI layer
 - [x] 5.1 `GameController` UniFFI object (Mutex<Session> + Store), records and enums
 - [x] 5.2 `scripts/gen-bindings.sh` → Kotlin + Swift sources
-- [x] 5.3 (written; first run needs NDK) `scripts/build-android.sh` → `android/app/src/main/jniLibs/<abi>/libsudoku_ffi.so`
+- [x] 5.3 Android native build: Gradle tasks `cargoNdk<Variant>` + `uniffiBindgen<Variant>` (generated sources); `scripts/build-android.sh` wraps Gradle
 - [x] 5.4 (written; first run needs macOS) `scripts/build-ios.sh` → `ios/SudokuCore.xcframework`
 
 ## 6. Android (Jetpack Compose)
-- [ ] 6.1 Gradle project, Compose BOM, Material 3, JNA dependency for UniFFI
-- [ ] 6.2 `SudokuApp` creates `GameController(filesDir)`; `GameViewModel` with `StateFlow<GameSnapshot>`
-- [ ] 6.3 Composables: `Header`, `Board`, `NumberPad`, `RestartButton` (Playing only)
-- [ ] 6.4 `GameOverDialog` (Restart + New Game) and `WinDialog` (New Game); non-dismissable `AlertDialog`
-- [ ] 6.5 Wrong-entry feedback: red digit fade (~800 ms), red mistakes counter, `REJECT` haptic + `Vibrator` fallback, stronger haptic on 3rd mistake
-- [ ] 6.6 `newGame` on `Dispatchers.Default` with progress overlay
-- [ ] 6.7 Accessibility labels, dark theme, 360 dp layout check
-- [ ] 6.8 Tests: ViewModel unit tests; Compose UI tests (Restart mid-game, Lost popup, Won popup, popup after relaunch)
+- [x] 6.1 Gradle project, Compose BOM, Material 3, JNA dependency for UniFFI
+- [x] 6.2 `SudokuApplication` creates `GameController(filesDir)`; `GameViewModel` with `StateFlow<GameUiState>`
+- [x] 6.3 Composables: `Header`, `Board`, `NumberPad`, `RestartButton` (Playing only)
+- [x] 6.4 `GameOverDialog` (Restart + New Game) and `WinDialog` (New Game); non-dismissable `AlertDialog`
+- [x] 6.5 Wrong-entry feedback: red digit fade (~800 ms), red mistakes counter, `REJECT` haptic + `Vibrator` fallback, stronger haptic on 3rd mistake
+- [x] 6.6 All intents (incl. `newGame`) on a serial `Dispatchers.IO` worker; progress overlay while generating
+- [x] 6.7 Accessibility labels, dark theme, 360 dp layout check; landscape side-by-side layout (lint: no issues)
+- [x] 6.8 Tests: 6 ViewModel unit tests; Compose UI test on emulator (Lost popup, popup after recreation, Restart, New Game). Won popup, kill-and-relaunch restore and 360 dp checked manually on the Pixel_10 emulator
 
 ## 7. iOS (SwiftUI)
 - [ ] 7.1 Xcode project, link XCFramework + generated Swift bindings

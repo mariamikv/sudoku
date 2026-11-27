@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Sudoku</string>
+    <string name="difficulty_medium">Medium</string>
+    <string name="mistakes">Mistakes: %1$d/%2$d</string>
+    <string name="restart">Restart</string>
+    <string name="new_game">New Game</string>
+    <string name="game_over_title">Game over</string>
+    <plurals name="game_over_text">
+        <item quantity="one">You made %1$d mistake.</item>
+        <item quantity="other">You made %1$d mistakes.</item>
+    </plurals>
+    <string name="won_title">Puzzle solved!</string>
+    <string name="won_text">Nice work. Ready for another one?</string>
+    <string name="generating">Creating a new puzzle…</string>
+    <string name="cell_given">Row %1$d, column %2$d, %3$d, given</string>
+    <string name="cell_filled">Row %1$d, column %2$d, %3$d</string>
+    <string name="cell_empty">Row %1$d, column %2$d, empty</string>
+    <plurals name="digit_button">
+        <item quantity="one">Enter %1$d, %2$d left</item>
+        <item quantity="other">Enter %1$d, %2$d left</item>
+    </plurals>
+</resources>

@@ -1,0 +1,178 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "io.github.mariamikv.sudoku"
+    // Compose 1.13 requires compiling against Android 37.1 or newer.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+    ndkVersion = libs.versions.ndk.get()
+
+    defaultConfig {
+        applicationId = "io.github.mariamikv.sudoku"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            // R8 is off for the MVP. Enabling it needs keep rules for JNA and the UniFFI bindings.
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    packaging {
+        jniLibs.keepDebugSymbols += "**/libsudoku_ffi.so"
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation("${libs.jna.get()}@aar")
+
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+}
+
+// ---------------------------------------------------------------------------
+// Rust core: build libsudoku_ffi.so per ABI (cargo-ndk) and generate the
+// Kotlin bindings (uniffi-bindgen). Both outputs are wired in as generated
+// sources, so `assembleDebug` / Android Studio "Run" do everything.
+// Needs: rustup targets for Android, `cargo install cargo-ndk`.
+// ---------------------------------------------------------------------------
+
+val rustCoreDir: File = rootDir.resolve("../core").canonicalFile
+val cargoBin: String = run {
+    val exe = if (System.getProperty("os.name").startsWith("Windows")) "cargo.exe" else "cargo"
+    val home = File(System.getProperty("user.home"), ".cargo/bin/$exe")
+    System.getenv("CARGO") ?: if (home.exists()) home.path else exe
+}
+val rustInputs = fileTree(rustCoreDir) {
+    include("**/*.rs", "**/Cargo.toml", "Cargo.lock", "**/uniffi.toml")
+    exclude("target/**")
+}
+
+abstract class CargoNdkTask @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+    @get:Input abstract val cargo: Property<String>
+    @get:Input abstract val profile: Property<String>
+    @get:Input abstract val abis: ListProperty<String>
+    @get:Input abstract val minSdk: Property<Int>
+    @get:Input abstract val ndkDir: Property<String>
+    @get:Internal abstract val coreDir: DirectoryProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun build() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        exec.exec {
+            workingDir = coreDir.get().asFile
+            environment("ANDROID_NDK_HOME", ndkDir.get())
+            commandLine(
+                buildList {
+                    add(cargo.get()); add("ndk")
+                    abis.get().forEach { add("-t"); add(it) }
+                    addAll(listOf("--platform", minSdk.get().toString(), "-o", out.path))
+                    addAll(listOf("build", "--profile", profile.get(), "-p", "sudoku-ffi"))
+                },
+            )
+        }
+    }
+}
+
+abstract class UniffiBindgenTask @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+    @get:Input abstract val cargo: Property<String>
+    @get:Internal abstract val coreDir: DirectoryProperty
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val core = coreDir.get().asFile
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        // Bindings come from an unstripped host build; they are identical for every target.
+        exec.exec {
+            workingDir = core
+            commandLine(cargo.get(), "build", "--quiet", "-p", "sudoku-ffi")
+        }
+        val os = System.getProperty("os.name")
+        val lib = when {
+            os.startsWith("Windows") -> "sudoku_ffi.dll"
+            os.startsWith("Mac") -> "libsudoku_ffi.dylib"
+            else -> "libsudoku_ffi.so"
+        }
+        exec.exec {
+            workingDir = core
+            commandLine(
+                cargo.get(), "run", "--quiet", "-p", "uniffi-bindgen", "--",
+                "generate", "--library", core.resolve("target/debug/$lib").path,
+                "--language", "kotlin", "--out-dir", out.path, "--no-format",
+            )
+        }
+    }
+}
+
+androidComponents {
+    val ndkDirectory = sdkComponents.ndkDirectory
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar(Char::uppercase)
+        val cargoNdk = tasks.register<CargoNdkTask>("cargoNdk$name") {
+            group = "rust"
+            description = "Builds libsudoku_ffi.so for Android ABIs (${variant.name})."
+            sources.from(rustInputs)
+            cargo.set(cargoBin)
+            // Debug APKs use Rust's fast-compiling dev profile; release uses LTO + size optimisation.
+            profile.set(if (variant.buildType == "release") "release" else "dev")
+            abis.set(listOf("arm64-v8a", "armeabi-v7a", "x86_64"))
+            minSdk.set(26)
+            ndkDir.set(ndkDirectory.map { it.asFile.path })
+            coreDir.set(rustCoreDir)
+        }
+        val bindgen = tasks.register<UniffiBindgenTask>("uniffiBindgen$name") {
+            group = "rust"
+            description = "Generates Kotlin bindings for sudoku-ffi (${variant.name})."
+            sources.from(rustInputs)
+            cargo.set(cargoBin)
+            coreDir.set(rustCoreDir)
+        }
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoNdk, CargoNdkTask::outputDir)
+        variant.sources.kotlin?.addGeneratedSourceDirectory(bindgen, UniffiBindgenTask::outputDir)
+    }
+}

@@ -38,11 +38,11 @@ var s = game.enter(digit: 5)
 ## Building for mobile
 
 ```sh
-scripts/gen-bindings.sh [kotlin|swift|all]   # bindings only (any OS)
-scripts/build-android.sh                     # needs ANDROID_NDK_HOME + cargo-ndk
-scripts/build-ios.sh                         # macOS + Xcode
+scripts/build-android.sh [debug|release]     # Gradle builds the .so files + Kotlin bindings itself
+scripts/build-ios.sh                         # macOS + Xcode → XCFramework + Swift bindings
+scripts/gen-bindings.sh [kotlin|swift|all]   # bindings only, for reading or iOS (any OS)
 ```
-Generated bindings, `.so` files and the XCFramework are git-ignored. Regenerate them after changing `sudoku-ffi`.
+Generated bindings, `.so` files and the XCFramework are git-ignored and rebuilt from the Rust sources.
 
 ## Commands
 

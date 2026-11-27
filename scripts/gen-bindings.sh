@@ -8,7 +8,8 @@
 # stripped) are not used here.
 #
 # Output (git-ignored, regenerate after changing the FFI):
-#   kotlin → android/app/src/main/java/io/github/mariamikv/sudoku/core/sudoku_ffi.kt
+#   kotlin → android/app/build/uniffi-preview/ (for reading only; the app build
+#            generates its own copy via Gradle)
 #   swift  → ios/Generated/{SudokuCore.swift, SudokuCoreFFI.h, SudokuCoreFFI.modulemap}
 set -euo pipefail
 
@@ -39,7 +40,7 @@ gen() {
 }
 
 if [ "$WHICH" = kotlin ] || [ "$WHICH" = all ]; then
-  gen kotlin "$ROOT/android/app/src/main/java"
+  gen kotlin "$ROOT/android/app/build/uniffi-preview"
 fi
 if [ "$WHICH" = swift ] || [ "$WHICH" = all ]; then
   gen swift "$ROOT/ios/Generated"

@@ -1,0 +1,8 @@
+<resources>
+    <!-- Compose draws everything. This window theme only hides the action bar
+         and matches the background during launch. -->
+    <style name="Theme.Sudoku" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background</item>
+    </style>
+    <color name="launch_background">#FFFDF8F3</color>
+</resources>
