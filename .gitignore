@@ -1,0 +1,33 @@
+# Rust
+/core/target/
+*.tmp
+
+# Android (Gradle / Android Studio)
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/.idea/
+/android/captures/
+/android/.cxx/
+*.iml
+# Native libs are built by scripts/build-android.sh
+/android/app/src/main/jniLibs/
+
+# iOS (Xcode)
+/ios/build/
+/ios/DerivedData/
+xcuserdata/
+*.xcuserstate
+# XCFramework is built by scripts/build-ios.sh
+/ios/*.xcframework/
+
+# Generated UniFFI bindings
+/android/app/src/main/java/uniffi/
+/ios/Generated/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

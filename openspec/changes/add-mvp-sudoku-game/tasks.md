@@ -1,0 +1,60 @@
+## 1. Repository & toolchain
+- [x] 1.1 Create `core/` Cargo workspace with `sudoku-core` (lib) — `sudoku-ffi` crate is added in 5.1
+- [ ] 1.2 Add Rust targets: `aarch64-linux-android armv7-linux-androideabi x86_64-linux-android aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios`
+- [ ] 1.3 Install `cargo-ndk`. Pin `uniffi` version in the workspace
+- [x] 1.4 Release profile: `lto`, `opt-level="s"`, `strip`, `panic="abort"`
+- [ ] 1.5 CI: `cargo fmt --check`, `clippy -D warnings`, `cargo test`, benches
+
+## 2. sudoku-engine (Rust)
+- [x] 2.1 `Board` type: `[u8; 81]` + row/col/box `u16` masks; `place`/`unplace`/`candidates`
+- [x] 2.2 Solver: DFS + MRV + naked singles; `solve()` and `count_solutions(limit)`
+- [x] 2.3 Solver tests: known puzzles, multi-solution grid, contradictory grid
+- [x] 2.4 Generator: diagonal-box seeding → randomized fill → symmetric uniqueness-preserving dig
+- [x] 2.5 Medium target 30–34 givens with retry (max 5); seedable `SmallRng`
+- [x] 2.6 Property tests (proptest): unique solution, givens ⊂ solution, clue count range
+- [x] 2.7 `criterion` benches for generate + solve; timing gate as ignored release test (`cargo test --release -- --ignored`)
+
+## 3. game-session (Rust)
+- [x] 3.1 `Session` struct: puzzle, solution, entries, mistakes, status, selected, last_error
+- [x] 3.2 Intents: `select`, `enter`, `restart`, `new_game`; status transitions Playing→Lost/Won
+- [x] 3.3 Action table: Playing→[Restart], Lost→[Restart, NewGame], Won→[NewGame]; ignore unavailable intents
+- [x] 3.4 `GameSnapshot` builder (no solution leak, `remaining` digit counts, `actions`, `last_error`, `error_seq`)
+- [x] 3.5 Unit tests for every scenario in `specs/game-session/spec.md`
+
+## 4. game-persistence (Rust)
+- [x] 4.1 serde save model v1 (81-char strings) + validation on load
+- [x] 4.2 `Store`: atomic write (tmp + fsync + rename), load-or-create, corrupt-file recovery
+- [x] 4.3 Hook write-through save after each state-changing intent
+- [x] 4.4 Tests: round-trip, corrupt JSON, wrong length, givens/solution mismatch, tmp leftover
+
+## 5. FFI layer
+- [ ] 5.1 `GameController` UniFFI object (Mutex<Session> + Store), records and enums
+- [ ] 5.2 `scripts/gen-bindings.sh` → Kotlin + Swift sources
+- [ ] 5.3 `scripts/build-android.sh` → `android/app/src/main/jniLibs/<abi>/libsudoku_ffi.so`
+- [ ] 5.4 `scripts/build-ios.sh` → `ios/SudokuCore.xcframework`
+
+## 6. Android (Jetpack Compose)
+- [ ] 6.1 Gradle project, Compose BOM, Material 3, JNA dependency for UniFFI
+- [ ] 6.2 `SudokuApp` creates `GameController(filesDir)`; `GameViewModel` with `StateFlow<GameSnapshot>`
+- [ ] 6.3 Composables: `Header`, `Board`, `NumberPad`, `RestartButton` (Playing only)
+- [ ] 6.4 `GameOverDialog` (Restart + New Game) and `WinDialog` (New Game); non-dismissable `AlertDialog`
+- [ ] 6.5 Wrong-entry feedback: red digit fade (~800 ms), red mistakes counter, `REJECT` haptic + `Vibrator` fallback, stronger haptic on 3rd mistake
+- [ ] 6.6 `newGame` on `Dispatchers.Default` with progress overlay
+- [ ] 6.7 Accessibility labels, dark theme, 360 dp layout check
+- [ ] 6.8 Tests: ViewModel unit tests; Compose UI tests (Restart mid-game, Lost popup, Won popup, popup after relaunch)
+
+## 7. iOS (SwiftUI)
+- [ ] 7.1 Xcode project, link XCFramework + generated Swift bindings
+- [ ] 7.2 `GameModel` (@Observable) wrapping `GameController(applicationSupportDir)`
+- [ ] 7.3 Views: `HeaderView`, `BoardView`, `NumberPadView`, `RestartButton` (Playing only)
+- [ ] 7.4 Game-over `.alert` (Restart + New Game) and win `.alert` (New Game), bound to `status`
+- [ ] 7.5 Wrong-entry feedback: red digit fade, red mistakes counter, `UINotificationFeedbackGenerator(.error)`, `.heavy` impact on 3rd mistake
+- [ ] 7.6 `newGame` via `Task.detached` with progress overlay
+- [ ] 7.7 VoiceOver labels, dark mode, iPhone SE layout check
+- [ ] 7.8 Tests: XCTest for `GameModel`; XCUITest for Restart mid-game, Lost/Won popups, relaunch restore
+
+## 8. Verification & release
+- [ ] 8.1 Manual QA on a real device per platform: kill app mid-game → progress restored
+- [ ] 8.2 Measure generation time on a mid-range device (< 50 ms p95)
+- [x] 8.3 Resolve the open questions in `design.md` (resolved 2026-11-27)
+- [ ] 8.4 `openspec validate add-mvp-sudoku-game --strict`; archive after release

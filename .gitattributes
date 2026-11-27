@@ -1,0 +1,15 @@
+# Store text with LF line endings; check out with the platform's default.
+* text=auto
+
+# Shell scripts must keep LF so they run on macOS/Linux and in Git Bash.
+*.sh text eol=lf
+gradlew text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jar binary
+*.so binary
+*.a binary

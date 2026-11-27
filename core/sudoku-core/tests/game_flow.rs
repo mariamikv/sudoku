@@ -1,0 +1,129 @@
+//! End-to-end flows through `Game`, including "close and reopen the app".
+
+use sudoku_core::{Game, GameAction, GameStatus};
+
+fn first_empty(game: &Game) -> u8 {
+    game.snapshot().cells.iter().position(|&v| v == 0).unwrap() as u8
+}
+
+fn correct_digit(game: &Game, i: u8) -> u8 {
+    game.session().solution()[usize::from(i)]
+}
+
+fn wrong_digit(game: &Game, i: u8) -> u8 {
+    let d = correct_digit(game, i);
+    if d == 9 {
+        1
+    } else {
+        d + 1
+    }
+}
+
+#[test]
+fn first_launch_creates_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let game = Game::open_seeded(dir.path(), 1);
+    assert_eq!(game.snapshot().status, GameStatus::Playing);
+    assert!(dir.path().join("game.json").exists());
+    assert!(game.last_save_error().is_none());
+}
+
+#[test]
+fn reopen_restores_progress() {
+    let dir = tempfile::tempdir().unwrap();
+    let (cells, mistakes) = {
+        let mut game = Game::open_seeded(dir.path(), 2);
+        for _ in 0..20 {
+            let i = first_empty(&game);
+            game.select(i);
+            game.enter(correct_digit(&game, i));
+        }
+        let i = first_empty(&game);
+        game.select(i);
+        game.enter(wrong_digit(&game, i));
+        let s = game.snapshot();
+        (s.cells, s.mistakes)
+    }; // "app closed"
+
+    let game = Game::open_seeded(dir.path(), 999);
+    let s = game.snapshot();
+    assert_eq!(s.cells, cells);
+    assert_eq!(s.mistakes, mistakes);
+    assert_eq!(s.mistakes, 1);
+    assert_eq!(s.status, GameStatus::Playing);
+}
+
+#[test]
+fn reopen_after_losing_shows_lost() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let mut game = Game::open_seeded(dir.path(), 3);
+        let i = first_empty(&game);
+        game.select(i);
+        for _ in 0..3 {
+            game.enter(wrong_digit(&game, i));
+        }
+        assert_eq!(game.snapshot().status, GameStatus::Lost);
+    }
+    let game = Game::open_seeded(dir.path(), 4);
+    let s = game.snapshot();
+    assert_eq!(s.status, GameStatus::Lost);
+    assert_eq!(s.actions, vec![GameAction::Restart, GameAction::NewGame]);
+}
+
+#[test]
+fn win_then_new_game_then_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut game = Game::open_seeded(dir.path(), 5);
+    let first_puzzle = *game.session().puzzle();
+
+    // New Game is ignored while playing.
+    game.new_game();
+    assert_eq!(game.session().puzzle(), &first_puzzle);
+
+    while game.snapshot().status == GameStatus::Playing {
+        let i = first_empty(&game);
+        game.select(i);
+        game.enter(correct_digit(&game, i));
+    }
+    assert_eq!(game.snapshot().status, GameStatus::Won);
+    assert_eq!(
+        Game::open_seeded(dir.path(), 6).snapshot().status,
+        GameStatus::Won
+    );
+
+    let s = game.new_game();
+    assert_eq!(s.status, GameStatus::Playing);
+    assert_eq!(s.mistakes, 0);
+    assert_ne!(game.session().puzzle(), &first_puzzle);
+
+    let reopened = Game::open_seeded(dir.path(), 7);
+    assert_eq!(reopened.session().puzzle(), game.session().puzzle());
+}
+
+#[test]
+fn restart_is_persisted() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut game = Game::open_seeded(dir.path(), 8);
+    let i = first_empty(&game);
+    game.select(i);
+    game.enter(correct_digit(&game, i));
+    let j = first_empty(&game);
+    game.select(j);
+    game.enter(wrong_digit(&game, j));
+    game.restart();
+
+    let s = Game::open_seeded(dir.path(), 9).snapshot();
+    assert_eq!(s.mistakes, 0);
+    assert_eq!(s.cells[usize::from(i)], 0);
+}
+
+#[test]
+fn corrupt_save_starts_new_game_and_overwrites() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("game.json"), b"garbage").unwrap();
+    let game = Game::open_seeded(dir.path(), 10);
+    assert_eq!(game.snapshot().status, GameStatus::Playing);
+    let text = std::fs::read_to_string(dir.path().join("game.json")).unwrap();
+    assert!(text.contains("\"version\":1"));
+}
