@@ -39,7 +39,7 @@ tiers of the same name. A generated puzzle for a level SHALL have a grade equal 
 level, a unique solution, and a clue count inside the level's range (starting values:
 Easy 36–45, Medium 30–35, Hard 25–31). The generator SHALL never return an Unrated
 puzzle or one graded above the requested level. If no attempt within the retry limit
-(Easy and Medium 5, Hard 20) reaches the exact grade, it SHALL return the attempt
+(Easy 5, Medium 20, Hard 40) reaches the exact grade, it SHALL return the attempt
 graded closest below the requested level.
 
 #### Scenario: Exact grade
@@ -55,13 +55,21 @@ graded closest below the requested level.
 - **THEN** both puzzles and solutions are identical
 
 ### Requirement: Grading During Generation
-The dig phase SHALL grade the board after each removal that keeps the solution unique. It
-SHALL undo a removal that makes the grade Unrated or higher than the target level. It SHALL
-stop as soon as the grade equals the target and the clue count is in the level's range.
+After digging down, the generator SHALL grade the board. If it is harder than the target
+level or Unrated, the generator SHALL try putting back single solution digits and keep the
+first one that makes the grade equal the target. Once the grade equals the target, it SHALL
+add further clues only while the grade stays at the target, until the attempt's clue target
+is reached. A clue that would make the grade easier than the target SHALL NOT be kept while
+looking for the target. If the target cannot be reached, clues SHALL be added until the
+grade is at or below the target, so no attempt ends harder than requested.
 
-#### Scenario: Overshoot rolled back
-- **WHEN** removing a clue while generating an Easy puzzle would make the board need a pair
-- **THEN** that clue is put back and digging continues with other cells
+#### Scenario: Overshoot repaired
+- **WHEN** an Easy puzzle is requested and the dug board needs a pair
+- **THEN** clues are put back until the board is solvable with singles
+
+#### Scenario: Landing on Medium
+- **WHEN** a Medium puzzle is requested and the dug board grades Hard
+- **THEN** the kept puzzle needs at least one Medium technique and no Hard technique
 
 ## MODIFIED Requirements
 
@@ -71,9 +79,9 @@ The engine SHALL generate a puzzle for a requested `Difficulty` in two phases:
    at each step. As a shortcut, the three diagonal boxes may be filled first from random
    permutations, because they are independent.
 2. **Dig:** visit cells in random order and remove each clue (or its 180°-symmetric pair)
-   only if `count_solutions(limit = 2) == 1` still holds afterwards, and only if the
-   grade stays at or below the target (see Grading During Generation). Stop when the
-   target grade and clue range are reached.
+   only if `count_solutions(limit = 2) == 1` still holds afterwards, down to at least
+   17 givens. Then put clues back to reach the target grade and clue range (see Grading
+   During Generation). Clues put back are single cells, so symmetry may not hold.
 
 The generator SHALL accept an optional seed so tests are deterministic. The returned
 puzzle SHALL carry the difficulty it was generated for.
@@ -95,12 +103,13 @@ The engine SHALL meet these targets in release builds on a mid-range phone (~202
 The CI benchmark checks the same targets on desktop, with a 4x safety factor.
 - Solving a puzzle: p95 under 1 ms.
 - Grading a puzzle: p95 under 1 ms.
-- Generating an Easy or Medium puzzle (fill + dig + grading): p95 under 50 ms.
+- Generating an Easy puzzle (fill + dig + grading): p95 under 50 ms.
+- Generating a Medium puzzle: p95 under 100 ms.
 - Generating a Hard puzzle: p95 under 300 ms.
 
 #### Scenario: Benchmark gate
 - **WHEN** the `criterion` benchmarks run in CI
-- **THEN** p95 times are under 0.25 ms for solving and grading, 12 ms for Easy and Medium generation, and 75 ms for Hard generation on the CI runner, or the build fails
+- **THEN** p95 times are under 0.25 ms for solving and grading, 12 ms for Easy, 25 ms for Medium and 75 ms for Hard generation on the CI runner, or the build fails
 
 ## REMOVED Requirements
 

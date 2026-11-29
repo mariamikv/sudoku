@@ -7,7 +7,7 @@
 //! digit" for a cell is always well defined.
 
 use crate::board::{Board, CELLS};
-use crate::grader::Difficulty;
+use crate::grader::{grade, Difficulty};
 use crate::solver::{count_solutions, solve_randomized};
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
@@ -46,19 +46,121 @@ pub fn givens_range(difficulty: Difficulty) -> RangeInclusive<usize> {
 /// the best attempt.
 pub fn max_attempts(difficulty: Difficulty) -> usize {
     match difficulty {
-        Difficulty::Easy | Difficulty::Medium => 5,
-        Difficulty::Hard => 20,
+        Difficulty::Easy => 5,
+        Difficulty::Medium => 20,
+        Difficulty::Hard => 40,
     }
 }
 
-/// Generates a puzzle for `difficulty` with a unique solution.
+/// Generates a puzzle for `difficulty`: unique solution, technique grade
+/// equal to `difficulty`, and a clue count in [`givens_range`].
+///
+/// Each attempt fills a fresh grid and digs it while grading (see
+/// [`dig_graded`]). The first attempt that hits the exact grade inside the
+/// range wins. If none does, the best attempt is returned: highest grade
+/// (never above `difficulty`), then in range, then fewest givens.
 pub fn generate(difficulty: Difficulty, rng: &mut SmallRng) -> Puzzle {
-    generate_in(
-        givens_range(difficulty),
-        max_attempts(difficulty),
-        difficulty,
-        rng,
-    )
+    let range = givens_range(difficulty);
+    let mut best: Option<(Puzzle, (Difficulty, bool, usize))> = None;
+    for _ in 0..max_attempts(difficulty) {
+        let target = rng.gen_range(range.clone());
+        let solution = random_full_grid(rng);
+        let (givens, grade) = dig_graded(&solution, difficulty, target, rng);
+        let puzzle = Puzzle {
+            givens,
+            solution,
+            difficulty,
+        };
+        let n = puzzle.given_count();
+        if grade == difficulty && range.contains(&n) {
+            return puzzle;
+        }
+        // Higher is better: grade, then in range, then fewer givens.
+        let rank = (grade, range.contains(&n), CELLS - n);
+        if best.as_ref().map_or(true, |(_, r)| rank > *r) {
+            best = Some((puzzle, rank));
+        }
+    }
+    best.expect("max_attempts > 0").0
+}
+
+/// Fewest givens the first dig phase may leave (17 is the known minimum for
+/// a unique 9x9 puzzle).
+const DIG_FLOOR: usize = 17;
+
+/// Digs a grid to a graded puzzle for `level`, in two phases:
+///
+/// 1. **Dig down:** remove clues (symmetric pairs where possible) while the
+///    solution stays unique, as far as [`DIG_FLOOR`]. The result is usually
+///    harder than `level`, or Unrated.
+/// 2. **Fill back:** if it is harder, try putting back each empty cell's
+///    solution digit, one at a time, and keep the first one that lands the
+///    grade exactly on `level`. Then keep adding clues that leave the grade
+///    at `level`, until there are at least `target` givens.
+///
+/// Adding clues never breaks uniqueness. If no single clue lands on `level`,
+/// clues are added until the grade is at most `level`, so the result is
+/// never harder than requested; [`generate`] then tries a fresh grid.
+/// Returns the givens and their grade.
+fn dig_graded(
+    solution: &[u8; CELLS],
+    level: Difficulty,
+    target: usize,
+    rng: &mut SmallRng,
+) -> ([u8; CELLS], Difficulty) {
+    let mut board =
+        Board::from_cells(&dig(solution, 0, DIG_FLOOR, rng)).expect("dug grid is valid");
+    let mut current = grade(&board).difficulty;
+
+    let mut order: [u8; CELLS] = std::array::from_fn(|i| i as u8);
+    order.shuffle(rng);
+    let empty_cells = |board: &Board| -> Vec<usize> {
+        order
+            .iter()
+            .map(|&i| usize::from(i))
+            .filter(|&i| board.get(i) == 0)
+            .collect()
+    };
+    let with_clue = |board: &Board, i: usize| {
+        let mut next = *board;
+        next.place(i, solution[i]);
+        next
+    };
+
+    // Harder than `level`: look for one clue that lands exactly on it.
+    if current.map_or(true, |g| g > level) {
+        for i in empty_cells(&board) {
+            let next = with_clue(&board, i);
+            if grade(&next).difficulty == Some(level) {
+                (board, current) = (next, Some(level));
+                break;
+            }
+        }
+    }
+
+    // At `level`: add clues that keep it there, up to `target` givens.
+    if current == Some(level) {
+        for i in empty_cells(&board) {
+            if board.filled_count() >= target {
+                break;
+            }
+            let next = with_clue(&board, i);
+            if grade(&next).difficulty == Some(level) {
+                board = next;
+            }
+        }
+    }
+
+    // Safety net: never return a puzzle harder than `level` or Unrated.
+    for i in empty_cells(&board) {
+        if current.is_some_and(|g| g <= level) {
+            break;
+        }
+        board.place(i, solution[i]);
+        current = grade(&board).difficulty;
+    }
+    let current = current.expect("a full board grades Easy");
+    (*board.cells(), current)
 }
 
 /// Fills and digs up to `attempts` fresh grids, aiming for a clue count in
@@ -198,8 +300,8 @@ mod tests {
         assert_eq!(givens_range(Difficulty::Medium), 30..=35);
         assert_eq!(givens_range(Difficulty::Hard), 25..=31);
         assert_eq!(max_attempts(Difficulty::Easy), 5);
-        assert_eq!(max_attempts(Difficulty::Medium), 5);
-        assert_eq!(max_attempts(Difficulty::Hard), 20);
+        assert_eq!(max_attempts(Difficulty::Medium), 20);
+        assert_eq!(max_attempts(Difficulty::Hard), 40);
     }
 
     #[test]
@@ -242,6 +344,40 @@ mod tests {
             for seed in 0..20 {
                 let n = generate_seeded(d, seed).given_count();
                 assert!(range.contains(&n), "{d:?} seed {seed}: {n} givens");
+            }
+        }
+    }
+
+    // ---- Task 2.2: grading while digging ----
+
+    fn grade_of(p: &Puzzle) -> Option<Difficulty> {
+        crate::grader::grade(&Board::from_cells(&p.givens).unwrap()).difficulty
+    }
+
+    #[test]
+    fn easy_and_medium_puzzles_grade_exactly_at_their_level() {
+        for d in [Difficulty::Easy, Difficulty::Medium] {
+            for seed in 0..10 {
+                let p = generate_seeded(d, seed);
+                assert_eq!(grade_of(&p), Some(d), "{d:?} seed {seed}");
+            }
+        }
+    }
+
+    #[test]
+    fn hard_puzzles_grade_hard() {
+        for seed in 0..5 {
+            let p = generate_seeded(Difficulty::Hard, seed);
+            assert_eq!(grade_of(&p), Some(Difficulty::Hard), "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn puzzles_are_never_harder_than_requested_or_unrated() {
+        for d in LEVELS {
+            for seed in 10..20 {
+                let g = grade_of(&generate_seeded(d, seed));
+                assert!(g.is_some_and(|g| g <= d), "{d:?} seed {seed}: {g:?}");
             }
         }
     }

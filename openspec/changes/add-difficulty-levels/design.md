@@ -37,25 +37,47 @@ so a puzzle that needs one is rejected rather than labelled Hard.
 - The grader never guesses. It assumes a unique solution, and the generator guarantees one
   through `count_solutions` before grading.
 
-### 3. Generation: grading while digging
+### 3. Generation: dig down, then fill back while grading
 ```
 loop (max N attempts per level):
-    grid  = random_full_grid()
-    order = shuffled cells (180°-symmetric pairs where possible, as today)
-    for cell(s) in order:
-        remove; if count_solutions(limit=2) != 1 → put back; continue
-        g = grade(board)
-        if g is Unrated or g > target → put back; continue
-        if g == target and givens in range(target) → accept
-    keep the best attempt (grade == target, givens closest to range)
+    grid   = random_full_grid()
+    target = random clue count in range(level)
+    board  = dig(grid) down to 17 givens, uniqueness only (symmetric pairs)
+    g      = grade(board)                       # usually harder than level, or Unrated
+    if g > level or Unrated:
+        for each empty cell (random order):     # one lookahead pass
+            if grade(board + that clue) == level → keep it; break
+    if g == level:
+        add clues that keep grade == level, until givens >= target
+    else:
+        add clues until grade <= level          # safety net: never too hard
+    accept if g == level and givens in range(level)
+keep the best attempt (highest grade <= level, then in range, then fewest givens)
 ```
 - Per-level clue ranges (a soft second guard; the grade decides the level):
-  Easy 36–45, Medium 30–35, Hard 25–31. These are starting values, tuned by the property tests.
-- Max attempts: Easy and Medium 5 (as today), Hard 20. If no attempt reaches the exact grade,
-  return the attempt whose grade is closest **below** the target. Never return one above the
-  target or Unrated. The property test bounds how often this fallback happens.
-- Cost: one grade per accepted removal (~50 per puzzle). Each grade is microseconds, so the
-  cost is dominated by retries for Hard.
+  Easy 36–45, Medium 30–35, Hard 25–31.
+- Max attempts: Easy 5, Medium 20, Hard 40. If no attempt reaches the exact grade, return
+  the attempt whose grade is closest **below** the target. Never return one above the target
+  or Unrated.
+- Cost: one grade is ~25 µs (p95 ~85 µs) on desktop. The lookahead pass costs up to ~55
+  grades, so it runs once per attempt.
+
+**Why not grade during a single dig?** That was the first design. Measured on 200 seeds
+(task 2.2), it reached Medium for only 14% of requests and Hard for 67%: digging rarely stops
+exactly on a narrow band. Lowering the clue floors helped only up to ~50% for Medium.
+Digging to a minimal puzzle and filling back reaches the level far more often, because most
+minimal puzzles are harder than the target and one well-chosen clue brings them down to it.
+Adding clues in symmetric pairs, or allowing several lookahead passes, was also measured:
+pairs often jump from Hard straight to Easy, and extra passes added a long time tail without
+more hits.
+
+Measured with the final settings (200 seeds, desktop release build):
+
+| Level | Exact grade + range | p50 | p95 |
+|---|---|---|---|
+| Easy | 200/200 | 0.8 ms | 2.1 ms |
+| Medium | 197/200 | 3.6 ms | 19.7 ms |
+| Hard | 200/200 | 6.4 ms | 28.7 ms |
 
 **Alternatives considered:** a bundled puzzle bank (instant, exact, but repeats over time and
 adds a build step). Hybrid live + bank (two code paths). Both were rejected in brainstorming in
@@ -65,8 +87,12 @@ favour of generating everything on the device.
 | | Phone p95 | CI p95 |
 |---|---|---|
 | Generate Easy | < 50 ms | < 12 ms |
-| Generate Medium | < 50 ms | < 12 ms |
+| Generate Medium | < 100 ms | < 25 ms |
 | Generate Hard | < 300 ms | < 75 ms |
+
+Medium got a larger budget than first planned (50 → 100 ms on a phone). Medium is a narrow
+band, so it needs 20 attempts to reach ~99% exact grades. Generation runs off the UI thread
+behind the progress overlay, so ~100 ms is not noticeable. Chosen with the user during task 2.2.
 | Grade one puzzle | < 1 ms | < 0.25 ms |
 | Solve (unchanged) | < 1 ms | < 0.25 ms |
 
