@@ -45,7 +45,7 @@
 
 ## 7. iOS (SwiftUI)
 - [x] 7.1 Xcode project, link XCFramework + generated Swift bindings. The project is generated from `ios/project.yml` (XcodeGen); `.github/workflows/ios.yml` builds the XCFramework and runs the tests on an iOS simulator (macOS runner)
-- [ ] 7.2 `GameModel` (@Observable) wrapping `GameController(applicationSupportDir)`
+- [x] 7.2 `GameModel` wrapping `GameController(applicationSupportDir)`. Uses `ObservableObject`, not `@Observable`, to keep the iOS 16 minimum from `project.md`; intents run on one serial queue; XCTests with a fake engine (CI)
 - [ ] 7.3 Views: `HeaderView`, `BoardView`, `NumberPadView`, `RestartButton` (Playing only)
 - [ ] 7.4 Game-over `.alert` (Restart + New Game) and win `.alert` (New Game), bound to `status`
 - [ ] 7.5 Wrong-entry feedback: red digit fade, red mistakes counter, `UINotificationFeedbackGenerator(.error)`, `.heavy` impact on 3rd mistake

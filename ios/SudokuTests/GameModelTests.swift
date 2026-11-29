@@ -1,0 +1,129 @@
+import XCTest
+@testable import Sudoku
+
+/// `GameModel` against a fake engine (no Rust needed for these).
+@MainActor
+final class GameModelTests: XCTestCase {
+
+    func testLoadsSavedGameOnStart() async {
+        let engine = FakeEngine(next: snap(mistakes: 2))
+        let model = GameModel(makeEngine: { engine })
+        XCTAssertNil(model.snapshot)
+        await model.settle()
+        XCTAssertEqual(engine.calls, ["snapshot"])
+        XCTAssertEqual(model.snapshot?.mistakes, 2)
+    }
+
+    func testIntentsRunInOrder() async {
+        let engine = FakeEngine()
+        let model = GameModel(makeEngine: { engine })
+        model.select(40)
+        model.enter(5)
+        model.enter(7)
+        model.restart()
+        await model.settle()
+        XCTAssertEqual(engine.calls, ["snapshot", "select(40)", "enter(5)", "enter(7)", "restart"])
+    }
+
+    func testInvalidInputIsDropped() async {
+        let engine = FakeEngine()
+        let model = GameModel(makeEngine: { engine })
+        model.select(-1)
+        model.select(81)
+        model.enter(0)
+        model.enter(10)
+        await model.settle()
+        XCTAssertEqual(engine.calls, ["snapshot"])
+    }
+
+    func testNewGameShowsProgressThenNewSnapshot() async {
+        let engine = FakeEngine(next: snap(status: .won))
+        let model = GameModel(makeEngine: { engine })
+        await model.settle()
+        engine.next = snap(tag: 7)
+
+        model.newGame()
+        XCTAssertTrue(model.generating)
+        model.newGame() // a second tap while generating is ignored
+        await model.settle()
+
+        XCTAssertFalse(model.generating)
+        XCTAssertEqual(model.snapshot?.cells.first, 7)
+        XCTAssertEqual(engine.calls.filter { $0.hasPrefix("newGame") }, ["newGame(medium)"])
+    }
+
+    func testLatestSnapshotWins() async {
+        let engine = FakeEngine()
+        let model = GameModel(makeEngine: { engine })
+        engine.next = snap(status: .lost, mistakes: 3)
+        model.enter(4)
+        await model.settle()
+        XCTAssertEqual(model.snapshot?.status, .lost)
+        XCTAssertEqual(model.snapshot?.actions, [.restart, .newGame])
+    }
+}
+
+// MARK: - Fakes
+
+func snap(
+    status: GameStatus = .playing,
+    mistakes: UInt8 = 0,
+    selected: UInt8? = nil,
+    tag: UInt8 = 0,
+    difficulty: Difficulty = .medium,
+    lastDifficulty: Difficulty? = nil
+) -> GameSnapshot {
+    var cells = Data(count: 81)
+    cells[0] = tag
+    let actions: [GameAction]
+    switch status {
+    case .playing: actions = [.restart]
+    case .lost: actions = [.restart, .newGame]
+    case .won: actions = [.newGame]
+    }
+    return GameSnapshot(
+        cells: cells,
+        givens: Array(repeating: false, count: 81),
+        selected: selected,
+        mistakes: mistakes,
+        maxMistakes: 3,
+        status: status,
+        actions: actions,
+        lastError: nil,
+        errorSeq: 0,
+        remaining: Data(repeating: 9, count: 9),
+        difficulty: difficulty,
+        lastDifficulty: lastDifficulty ?? difficulty
+    )
+}
+
+/// Records calls in order and returns a canned snapshot for each.
+final class FakeEngine: GameControllerProtocol, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _calls: [String] = []
+    private var _next: GameSnapshot
+
+    init(next: GameSnapshot = snap()) {
+        _next = next
+    }
+
+    var calls: [String] { lock.withLock { _calls } }
+    var next: GameSnapshot {
+        get { lock.withLock { _next } }
+        set { lock.withLock { _next = newValue } }
+    }
+
+    private func record(_ call: String) -> GameSnapshot {
+        lock.withLock {
+            _calls.append(call)
+            return _next
+        }
+    }
+
+    func enter(digit: UInt8) -> GameSnapshot { record("enter(\(digit))") }
+    func lastSaveError() -> String? { nil }
+    func newGame(difficulty: Difficulty) -> GameSnapshot { record("newGame(\(difficulty))") }
+    func restart() -> GameSnapshot { record("restart") }
+    func select(index: UInt8) -> GameSnapshot { record("select(\(index))") }
+    func snapshot() -> GameSnapshot { record("snapshot") }
+}
