@@ -157,6 +157,8 @@ const TECHNIQUES: &[TechniqueFn] = &[
     hidden_pair,
     naked_triple,
     hidden_triple,
+    x_wing,
+    swordfish,
 ];
 
 /// Grades a puzzle by the hardest technique tier needed to solve it.
@@ -370,6 +372,66 @@ fn naked_triple(grid: &CandidateGrid) -> Option<Step> {
 /// cells. Every other candidate leaves those cells.
 fn hidden_triple(grid: &CandidateGrid) -> Option<Step> {
     hidden_subset(grid, 3, Technique::HiddenTriple)
+}
+
+/// X-Wing: in two rows, a digit fits only in the same two columns (or the
+/// same with rows and columns swapped). The digit leaves the rest of those
+/// two columns.
+fn x_wing(grid: &CandidateGrid) -> Option<Step> {
+    fish(grid, 2, Technique::XWing)
+}
+
+/// Swordfish: the three-line version of an X-Wing.
+fn swordfish(grid: &CandidateGrid) -> Option<Step> {
+    fish(grid, 3, Technique::Swordfish)
+}
+
+/// Fish of size `n`: `n` base lines (rows, or columns) in which digit `d`
+/// fits only within the same `n` cross lines. `d` must go in those
+/// intersections, so it leaves the rest of the cross lines.
+fn fish(grid: &CandidateGrid, n: usize, technique: Technique) -> Option<Step> {
+    for d in 1..=9u8 {
+        // `base` = 0 for rows (cross lines are columns), 9 for columns.
+        for base in [0usize, 9] {
+            let cross = 9 - base;
+            // For each base line, the positions along it where `d` fits.
+            let positions: [u16; 9] = std::array::from_fn(|line| {
+                UNITS[base + line].iter().enumerate().fold(0, |m, (k, &i)| {
+                    if grid.candidates(usize::from(i)) & (1 << d) != 0 {
+                        m | 1 << k
+                    } else {
+                        m
+                    }
+                })
+            });
+            let lines: Vec<usize> = (0..9)
+                .filter(|&l| (2..=n as u32).contains(&positions[l].count_ones()))
+                .collect();
+            let step = find_combination(&lines, n, &mut |chosen: &[usize]| {
+                let covered = chosen.iter().fold(0u16, |m, &l| m | positions[l]);
+                if covered.count_ones() as usize != n {
+                    return None;
+                }
+                let mut cells: Vec<usize> = (0..9)
+                    .filter(|&k| covered & (1 << k) != 0)
+                    .flat_map(|k| UNITS[cross + k].iter().enumerate())
+                    .filter(|&(line, _)| !chosen.contains(&line))
+                    .map(|(_, &i)| usize::from(i))
+                    .filter(|&i| grid.candidates(i) & (1 << d) != 0)
+                    .collect();
+                cells.sort_unstable();
+                (!cells.is_empty()).then(|| Step {
+                    technique,
+                    placements: Vec::new(),
+                    eliminations: cells.into_iter().map(|i| (i as u8, d)).collect(),
+                })
+            });
+            if step.is_some() {
+                return step;
+            }
+        }
+    }
+    None
 }
 
 /// Naked subset of size `n`: `n` cells of a unit whose candidates together
@@ -740,6 +802,8 @@ mod tests {
             hidden_pair,
             naked_triple,
             hidden_triple,
+            x_wing,
+            swordfish,
         ];
         assert_eq!(TECHNIQUES.len(), order.len());
         // Compare addresses (`std::ptr::fn_addr_eq` needs Rust 1.85; MSRV is 1.75).
@@ -947,5 +1011,122 @@ mod tests {
         let empty = CandidateGrid::new(&Board::empty());
         assert!(naked_triple(&empty).is_none());
         assert!(hidden_triple(&empty).is_none());
+    }
+
+    // ---- Task 1.6: X-Wing and Swordfish ----
+
+    /// An empty-board grid where, in each listed line, digit `d` keeps only
+    /// the given positions. `rows = true` means lines are rows and positions
+    /// are columns; otherwise lines are columns and positions are rows.
+    fn fish_grid(d: u8, rows: bool, lines: &[(usize, &[usize])]) -> CandidateGrid {
+        let mut grid = CandidateGrid::new(&Board::empty());
+        for &(line, keep) in lines {
+            for k in (0..9).filter(|k| !keep.contains(k)) {
+                let cell = if rows { line * 9 + k } else { k * 9 + line };
+                grid.eliminate(cell, d);
+            }
+        }
+        grid
+    }
+
+    /// Cells of `cover` lines (columns if `columns`, else rows) outside `skip`.
+    fn cover_cells(columns: bool, cover: &[usize], skip: &[usize]) -> Vec<usize> {
+        let mut cells: Vec<usize> = cover
+            .iter()
+            .flat_map(|&c| {
+                (0..9).filter(|k| !skip.contains(k)).map(move |k| {
+                    if columns {
+                        k * 9 + c
+                    } else {
+                        c * 9 + k
+                    }
+                })
+            })
+            .collect();
+        cells.sort_unstable();
+        cells
+    }
+
+    #[test]
+    fn x_wing_on_rows() {
+        // In rows 0 and 4, digit 4 fits only in columns 1 and 7, so 4 leaves
+        // the rest of columns 1 and 7.
+        let grid = fish_grid(4, true, &[(0, &[1, 7]), (4, &[1, 7])]);
+        let step = x_wing(&grid).expect("x-wing on rows 0 and 4");
+        assert_eq!(step.technique, Technique::XWing);
+        assert!(step.placements.is_empty());
+        assert_eq!(
+            step.eliminations,
+            elims(4, &cover_cells(true, &[1, 7], &[0, 4]))
+        );
+    }
+
+    #[test]
+    fn x_wing_on_columns() {
+        // In columns 2 and 6, digit 8 fits only in rows 3 and 5.
+        let grid = fish_grid(8, false, &[(2, &[3, 5]), (6, &[3, 5])]);
+        let step = x_wing(&grid).expect("x-wing on columns 2 and 6");
+        assert_eq!(
+            step.eliminations,
+            elims(8, &cover_cells(false, &[3, 5], &[2, 6]))
+        );
+    }
+
+    #[test]
+    fn swordfish_on_rows() {
+        // Rows 0, 3, 6 hold digit 2 only in columns {0,4}, {4,8}, {0,8}.
+        let grid = fish_grid(2, true, &[(0, &[0, 4]), (3, &[4, 8]), (6, &[0, 8])]);
+        assert!(x_wing(&grid).is_none());
+        let step = swordfish(&grid).expect("swordfish on rows 0, 3, 6");
+        assert_eq!(step.technique, Technique::Swordfish);
+        assert_eq!(
+            step.eliminations,
+            elims(2, &cover_cells(true, &[0, 4, 8], &[0, 3, 6]))
+        );
+    }
+
+    #[test]
+    fn swordfish_on_columns() {
+        // Columns 1, 4, 7 hold digit 9 only in rows {1,5}, {5,7}, {1,7}.
+        let grid = fish_grid(9, false, &[(1, &[1, 5]), (4, &[5, 7]), (7, &[1, 7])]);
+        assert!(x_wing(&grid).is_none());
+        let step = swordfish(&grid).expect("swordfish on columns 1, 4, 7");
+        assert_eq!(
+            step.eliminations,
+            elims(9, &cover_cells(false, &[1, 5, 7], &[1, 4, 7]))
+        );
+    }
+
+    #[test]
+    fn fish_need_something_to_remove() {
+        let empty = CandidateGrid::new(&Board::empty());
+        assert!(x_wing(&empty).is_none());
+        assert!(swordfish(&empty).is_none());
+
+        let mut grid = fish_grid(4, true, &[(0, &[1, 7]), (4, &[1, 7])]);
+        grid.apply(&x_wing(&grid).unwrap());
+        assert!(x_wing(&grid).is_none());
+    }
+
+    // Reference puzzle from the current Medium generator (seed 4345). Its only
+    // Hard step is one X-Wing on digit 7.
+    const X_WING_PUZZLE: &str =
+        "....2.416..2.3....91..5......63....23.96421.82....96......6..24....7.3..731......";
+
+    #[test]
+    fn x_wing_reference_puzzle_grades_hard() {
+        let g = grade_and_check(X_WING_PUZZLE);
+        assert_eq!(g.difficulty, Some(Difficulty::Hard));
+        let hard: Vec<_> = g
+            .steps
+            .iter()
+            .filter(|s| s.technique.tier() == Difficulty::Hard)
+            .collect();
+        assert_eq!(hard.len(), 1);
+        assert_eq!(hard[0].technique, Technique::XWing);
+        assert_eq!(
+            hard[0].eliminations,
+            vec![(25, 7), (46, 7), (48, 7), (52, 7)]
+        );
     }
 }
