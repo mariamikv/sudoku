@@ -17,7 +17,7 @@
 - [x] 2.5 Benches: `grade`, `generate_{easy,medium,hard}`. Extend the release timing gate to the new CI limits (Easy 12 / Medium 25 / Hard 75 ms, 0.25 ms grade)
 
 ## 3. Session, persistence, game (Rust)
-- [ ] 3.1 `Session` keeps `difficulty` + `last_difficulty`; `start_new` takes the puzzle's level; snapshot fields
+- [x] 3.1 `Session` keeps `difficulty` + `last_difficulty`; `start_new` takes the puzzle's level; snapshot fields
 - [ ] 3.2 `Game::new_game(difficulty)`; first launch / corrupt → `last_difficulty` or Medium
 - [ ] 3.3 Save format v2 (`SAVE_VERSION = 2`); v1 → Medium migration; unknown difficulty string → corrupt
 - [ ] 3.4 Tests for every scenario in `specs/game-session` and `specs/game-persistence` of this change (incl. v1 fixture file round-trip)

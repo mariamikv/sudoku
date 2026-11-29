@@ -1,10 +1,12 @@
 //! Game rules: the `Playing / Lost / Won` state machine, the 3-mistake limit,
 //! and Restart / New Game availability.
 //!
-//! Spec: `openspec/changes/add-mvp-sudoku-game/specs/game-session/spec.md`.
+//! Spec: `openspec/changes/add-mvp-sudoku-game/specs/game-session/spec.md`,
+//! with levels from `openspec/changes/add-difficulty-levels/`.
 
 use crate::board::{Board, CELLS};
 use crate::generator::Puzzle;
+use crate::grader::Difficulty;
 use std::fmt;
 
 /// Wrong entries allowed before the game is lost.
@@ -72,6 +74,10 @@ pub struct GameSnapshot {
     pub error_seq: u32,
     /// For digits 1..=9 (index 0 = digit 1): how many are still missing.
     pub remaining: Vec<u8>,
+    /// The level of the current game.
+    pub difficulty: Difficulty,
+    /// The level to preselect for the next New Game (the last one picked).
+    pub last_difficulty: Difficulty,
 }
 
 /// Why saved data could not be turned back into a session.
@@ -99,16 +105,19 @@ pub struct Session {
     last_error: Option<WrongEntry>,
     error_seq: u32,
     empty_left: u8,
+    difficulty: Difficulty,
+    last_difficulty: Difficulty,
 }
 
 impl Session {
     /// Starts a fresh game for `puzzle`.
     pub fn new(puzzle: Puzzle) -> Self {
-        Self::fresh(puzzle.givens, puzzle.solution)
+        Self::fresh(puzzle.givens, puzzle.solution, puzzle.difficulty)
     }
 
-    /// A fresh game (no entries, no mistakes) for these givens and solution.
-    fn fresh(givens: [u8; CELLS], solution: [u8; CELLS]) -> Self {
+    /// A fresh game (no entries, no mistakes) for these givens and solution,
+    /// at `difficulty` (which also becomes the remembered last level).
+    fn fresh(givens: [u8; CELLS], solution: [u8; CELLS], difficulty: Difficulty) -> Self {
         let empty_left = givens.iter().filter(|&&v| v == 0).count() as u8;
         Self {
             puzzle: givens,
@@ -124,17 +133,22 @@ impl Session {
             last_error: None,
             error_seq: 0,
             empty_left,
+            difficulty,
+            last_difficulty: difficulty,
         }
     }
 
     /// Rebuilds a session from saved parts, checking that they are consistent.
-    /// `status` must equal the status the data implies.
+    /// `status` must equal the status the data implies. `difficulty` is the
+    /// level of this game; `last_difficulty` is the last level the player picked.
     pub fn restore(
         puzzle: [u8; CELLS],
         solution: [u8; CELLS],
         entries: [u8; CELLS],
         mistakes: u8,
         status: GameStatus,
+        difficulty: Difficulty,
+        last_difficulty: Difficulty,
     ) -> Result<Self, RestoreError> {
         let err = |m: &str| Err(RestoreError(m.to_owned()));
 
@@ -177,7 +191,17 @@ impl Session {
             last_error: None,
             error_seq: 0,
             empty_left,
+            difficulty,
+            last_difficulty,
         })
+    }
+
+    pub fn difficulty(&self) -> Difficulty {
+        self.difficulty
+    }
+
+    pub fn last_difficulty(&self) -> Difficulty {
+        self.last_difficulty
     }
 
     pub fn status(&self) -> GameStatus {
@@ -272,7 +296,9 @@ impl Session {
             return false;
         }
         let seq = self.error_seq;
-        *self = Self::fresh(self.puzzle, self.solution);
+        let last = self.last_difficulty;
+        *self = Self::fresh(self.puzzle, self.solution, self.difficulty);
+        self.last_difficulty = last;
         self.error_seq = seq;
         true
     }
@@ -309,6 +335,8 @@ impl Session {
             last_error: self.last_error,
             error_seq: self.error_seq,
             remaining,
+            difficulty: self.difficulty,
+            last_difficulty: self.last_difficulty,
         }
     }
 }
@@ -316,6 +344,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grader::Difficulty;
 
     const PUZZLE: &str =
         "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
@@ -519,23 +548,103 @@ mod tests {
 
     #[test]
     fn restore_round_trip_and_validation() {
+        use crate::grader::Difficulty::Medium as M;
         let mut s = session();
         s.enter_at(2, 4);
         let (i, d) = wrong_move(&s);
         s.enter_at(i, d);
-        let r = Session::restore(s.puzzle, s.solution, s.entries, 1, GameStatus::Playing).unwrap();
+        let r = Session::restore(
+            s.puzzle,
+            s.solution,
+            s.entries,
+            1,
+            GameStatus::Playing,
+            M,
+            M,
+        )
+        .unwrap();
         assert_eq!(r.entries, s.entries);
         assert_eq!(r.mistakes(), 1);
 
         // Wrong status.
-        assert!(Session::restore(s.puzzle, s.solution, s.entries, 1, GameStatus::Won).is_err());
+        assert!(
+            Session::restore(s.puzzle, s.solution, s.entries, 1, GameStatus::Won, M, M).is_err()
+        );
         // Entry that disagrees with the solution.
         let mut bad = s.entries;
         bad[3] = 9;
-        assert!(Session::restore(s.puzzle, s.solution, bad, 1, GameStatus::Playing).is_err());
+        assert!(Session::restore(s.puzzle, s.solution, bad, 1, GameStatus::Playing, M, M).is_err());
         // Too many mistakes.
-        assert!(Session::restore(s.puzzle, s.solution, s.entries, 4, GameStatus::Lost).is_err());
+        assert!(
+            Session::restore(s.puzzle, s.solution, s.entries, 4, GameStatus::Lost, M, M).is_err()
+        );
         // Lost status restores.
-        assert!(Session::restore(s.puzzle, s.solution, s.entries, 3, GameStatus::Lost).is_ok());
+        assert!(
+            Session::restore(s.puzzle, s.solution, s.entries, 3, GameStatus::Lost, M, M).is_ok()
+        );
+    }
+
+    // ---- add-difficulty-levels task 3.1: levels in the session ----
+
+    fn puzzle_at(d: Difficulty) -> Puzzle {
+        Puzzle {
+            difficulty: d,
+            ..puzzle()
+        }
+    }
+
+    #[test]
+    fn new_session_takes_the_puzzle_level() {
+        let s = Session::new(puzzle_at(Difficulty::Hard));
+        assert_eq!(s.difficulty(), Difficulty::Hard);
+        assert_eq!(s.last_difficulty(), Difficulty::Hard);
+        let snap = s.snapshot();
+        assert_eq!(snap.difficulty, Difficulty::Hard);
+        assert_eq!(snap.last_difficulty, Difficulty::Hard);
+    }
+
+    #[test]
+    fn restart_keeps_the_level() {
+        let mut s = Session::new(puzzle_at(Difficulty::Hard));
+        s.enter_at(2, 4);
+        assert!(s.restart());
+        assert_eq!(s.snapshot().difficulty, Difficulty::Hard);
+        assert_eq!(s.snapshot().last_difficulty, Difficulty::Hard);
+    }
+
+    #[test]
+    fn new_game_switches_and_remembers_the_level() {
+        let mut s = Session::new(puzzle_at(Difficulty::Medium));
+        fill_all(&mut s);
+        assert_eq!(s.status(), GameStatus::Won);
+        assert!(s.start_new(puzzle_at(Difficulty::Hard)));
+        let snap = s.snapshot();
+        assert_eq!(snap.difficulty, Difficulty::Hard);
+        assert_eq!(snap.last_difficulty, Difficulty::Hard);
+    }
+
+    #[test]
+    fn new_game_blocked_while_playing_keeps_the_level() {
+        let mut s = Session::new(puzzle_at(Difficulty::Easy));
+        assert!(!s.start_new(puzzle_at(Difficulty::Hard)));
+        assert_eq!(s.snapshot().difficulty, Difficulty::Easy);
+        assert_eq!(s.snapshot().last_difficulty, Difficulty::Easy);
+    }
+
+    #[test]
+    fn restore_carries_both_levels() {
+        let s = session();
+        let r = Session::restore(
+            s.puzzle,
+            s.solution,
+            s.entries,
+            0,
+            GameStatus::Playing,
+            Difficulty::Easy,
+            Difficulty::Hard,
+        )
+        .unwrap();
+        assert_eq!(r.snapshot().difficulty, Difficulty::Easy);
+        assert_eq!(r.snapshot().last_difficulty, Difficulty::Hard);
     }
 }

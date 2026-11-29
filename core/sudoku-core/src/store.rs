@@ -9,6 +9,7 @@
 //! ```
 
 use crate::board::CELLS;
+use crate::grader::Difficulty;
 use crate::session::{GameStatus, Session};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -175,8 +176,17 @@ fn decode(f: SaveFile) -> Result<Session, StoreError> {
     let puzzle = string_to_digits(&f.puzzle, "puzzle")?;
     let solution = string_to_digits(&f.solution, "solution")?;
     let entries = string_to_digits(&f.entries, "entries")?;
-    Session::restore(puzzle, solution, entries, f.mistakes, f.status.into())
-        .map_err(|e| StoreError::Corrupt(e.to_string()))
+    // Save format v1 has no level fields: every v1 game is Medium.
+    Session::restore(
+        puzzle,
+        solution,
+        entries,
+        f.mistakes,
+        f.status.into(),
+        Difficulty::Medium,
+        Difficulty::Medium,
+    )
+    .map_err(|e| StoreError::Corrupt(e.to_string()))
 }
 
 fn digits_to_string(d: &[u8; CELLS]) -> String {
