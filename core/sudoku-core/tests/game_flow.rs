@@ -141,7 +141,7 @@ fn corrupt_save_starts_new_game_and_overwrites() {
     let game = Game::open_seeded(dir.path(), 10);
     assert_eq!(game.snapshot().status, GameStatus::Playing);
     let text = std::fs::read_to_string(dir.path().join("game.json")).unwrap();
-    assert!(text.contains("\"version\":1"));
+    assert!(text.contains("\"version\":2"));
 }
 
 // ---- add-difficulty-levels task 3.2: picking the level for a new game ----
@@ -190,4 +190,40 @@ fn new_game_level_is_ignored_while_playing() {
     assert_eq!(game.session().puzzle(), &before);
     assert_eq!(s.difficulty, Difficulty::Medium);
     assert_eq!(s.last_difficulty, Difficulty::Medium);
+}
+
+// ---- add-difficulty-levels task 3.3: levels survive relaunch ----
+
+#[test]
+fn chosen_level_survives_relaunch() {
+    let dir = tempfile::tempdir().unwrap();
+    let puzzle = {
+        let mut game = Game::open_seeded(dir.path(), 14);
+        lose(&mut game);
+        game.new_game(Difficulty::Hard);
+        *game.session().puzzle()
+    };
+    let reopened = Game::open_seeded(dir.path(), 15);
+    assert_eq!(reopened.session().puzzle(), &puzzle);
+    let s = reopened.snapshot();
+    assert_eq!(s.difficulty, Difficulty::Hard);
+    assert_eq!(s.last_difficulty, Difficulty::Hard);
+}
+
+#[test]
+fn corrupt_save_restarts_at_the_last_level_when_readable() {
+    let dir = tempfile::tempdir().unwrap();
+    let damaged = r#"{"version":2,"last_difficulty":"hard","puzzle":"broken"}"#;
+    std::fs::write(dir.path().join("game.json"), damaged).unwrap();
+    let game = Game::open_seeded(dir.path(), 16);
+    assert_eq!(game.snapshot().difficulty, Difficulty::Hard);
+    assert_eq!(level_of(&game), Some(Difficulty::Hard));
+}
+
+#[test]
+fn unreadable_save_restarts_at_medium() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("game.json"), b"garbage").unwrap();
+    let game = Game::open_seeded(dir.path(), 17);
+    assert_eq!(game.snapshot().difficulty, Difficulty::Medium);
 }

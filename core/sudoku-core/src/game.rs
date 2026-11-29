@@ -35,7 +35,13 @@ impl Game {
         let store = Store::new(storage_dir);
         let (session, needs_save) = match store.load() {
             Ok(Some(s)) => (s, false),
-            Ok(None) | Err(_) => (Session::new(generate(Difficulty::Medium, &mut rng)), true),
+            Ok(None) => (Session::new(generate(Difficulty::Medium, &mut rng)), true),
+            // Unreadable save: start over at the last level picked, if the
+            // file still says which one it was.
+            Err(_) => {
+                let level = store.last_difficulty_hint().unwrap_or(Difficulty::Medium);
+                (Session::new(generate(level, &mut rng)), true)
+            }
         };
         let mut game = Self {
             session,

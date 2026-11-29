@@ -1,12 +1,17 @@
 //! Save file: one versioned JSON document, written atomically.
 //!
-//! Spec: `openspec/changes/add-mvp-sudoku-game/specs/game-persistence/spec.md`.
+//! Spec: `openspec/changes/add-mvp-sudoku-game/specs/game-persistence/spec.md`,
+//! with format v2 from `openspec/changes/add-difficulty-levels/`.
 //!
-//! Format (version 1):
+//! Format (version 2):
 //! ```json
-//! {"version":1,"puzzle":"5300700…","solution":"534678912…",
+//! {"version":2,"difficulty":"hard","last_difficulty":"hard",
+//!  "puzzle":"5300700…","solution":"534678912…",
 //!  "entries":"0040000…","mistakes":1,"status":"playing"}
 //! ```
+//!
+//! Version 1 is the same without the two level fields. It still loads, as a
+//! Medium game, and is rewritten as version 2 on the next save.
 
 use crate::board::CELLS;
 use crate::grader::Difficulty;
@@ -18,7 +23,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 /// Current save format version.
-pub const SAVE_VERSION: u32 = 1;
+pub const SAVE_VERSION: u32 = 2;
 /// Save file name inside the platform's storage directory.
 pub const FILE_NAME: &str = "game.json";
 const TMP_FILE_NAME: &str = "game.json.tmp";
@@ -26,6 +31,12 @@ const TMP_FILE_NAME: &str = "game.json.tmp";
 #[derive(Serialize, Deserialize, Debug)]
 struct SaveFile {
     version: u32,
+    /// Level of the saved game (v2 only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    difficulty: Option<Difficulty>,
+    /// Last level the player picked (v2 only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_difficulty: Option<Difficulty>,
     puzzle: String,
     solution: String,
     entries: String,
@@ -134,6 +145,16 @@ impl Store {
         decode(file).map(Some)
     }
 
+    /// The `last_difficulty` field of the save file, read on its own. Used
+    /// when [`Store::load`] fails, so a fresh game can start at the level
+    /// the player last picked. `None` if the file is missing, is not JSON,
+    /// or has no valid `last_difficulty`.
+    pub fn last_difficulty_hint(&self) -> Option<Difficulty> {
+        let bytes = fs::read(self.file_path()).ok()?;
+        let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+        serde_json::from_value(value.get("last_difficulty")?.clone()).ok()
+    }
+
     /// Writes the session atomically: temp file → flush to disk → rename over
     /// `game.json`. A crash mid-write leaves the previous save intact.
     pub fn save(&self, session: &Session) -> Result<(), StoreError> {
@@ -158,6 +179,8 @@ impl Store {
 fn encode(s: &Session) -> SaveFile {
     SaveFile {
         version: SAVE_VERSION,
+        difficulty: Some(s.difficulty()),
+        last_difficulty: Some(s.last_difficulty()),
         puzzle: digits_to_string(s.puzzle()),
         solution: digits_to_string(s.solution()),
         entries: digits_to_string(s.entries()),
@@ -167,24 +190,24 @@ fn encode(s: &Session) -> SaveFile {
 }
 
 fn decode(f: SaveFile) -> Result<Session, StoreError> {
-    if f.version != SAVE_VERSION {
-        return Err(StoreError::Corrupt(format!(
-            "unknown version {}",
-            f.version
-        )));
-    }
+    let (difficulty, last_difficulty) = match (f.version, f.difficulty, f.last_difficulty) {
+        // Version 1 has no level fields: every v1 game is Medium.
+        (1, _, _) => (Difficulty::Medium, Difficulty::Medium),
+        (2, Some(d), Some(last)) => (d, last),
+        (2, _, _) => return Err(StoreError::Corrupt("missing difficulty".into())),
+        (v, _, _) => return Err(StoreError::Corrupt(format!("unknown version {v}"))),
+    };
     let puzzle = string_to_digits(&f.puzzle, "puzzle")?;
     let solution = string_to_digits(&f.solution, "solution")?;
     let entries = string_to_digits(&f.entries, "entries")?;
-    // Save format v1 has no level fields: every v1 game is Medium.
     Session::restore(
         puzzle,
         solution,
         entries,
         f.mistakes,
         f.status.into(),
-        Difficulty::Medium,
-        Difficulty::Medium,
+        difficulty,
+        last_difficulty,
     )
     .map_err(|e| StoreError::Corrupt(e.to_string()))
 }
@@ -250,7 +273,9 @@ mod tests {
         store.save(&sample()).unwrap();
         let v: serde_json::Value =
             serde_json::from_slice(&fs::read(store.file_path()).unwrap()).unwrap();
-        assert_eq!(v["version"], 1);
+        assert_eq!(v["version"], 2);
+        assert_eq!(v["difficulty"], "medium");
+        assert_eq!(v["last_difficulty"], "medium");
         assert_eq!(v["status"], "playing");
         for k in ["puzzle", "solution", "entries"] {
             assert_eq!(v[k].as_str().unwrap().len(), 81, "{k}");
@@ -274,7 +299,7 @@ mod tests {
         let good = fs::read_to_string(store.file_path()).unwrap();
 
         let cases = [
-            good.replace("\"version\":1", "\"version\":99"),
+            good.replace("\"version\":2", "\"version\":99"),
             good.replace("\"status\":\"playing\"", "\"status\":\"won\""),
             good.replace("\"mistakes\":1", "\"mistakes\":7"),
         ];
@@ -312,5 +337,105 @@ mod tests {
         let loaded = store.load().unwrap().unwrap();
         assert_eq!(loaded.entries(), s.entries());
         assert!(!dir.path().join(TMP_FILE_NAME).exists());
+    }
+
+    // ---- add-difficulty-levels task 3.3: save format v2 ----
+
+    const PUZZLE: &str =
+        "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+    const SOLUTION: &str =
+        "534678912672195348198342567859761423426853791713924856961537284287419635345286179";
+
+    /// A v1 save: one correct entry (4 at cell 2) and one mistake.
+    fn v1_file() -> String {
+        let entries = format!("004{}", "0".repeat(78));
+        format!(
+            r#"{{"version":1,"puzzle":"{PUZZLE}","solution":"{SOLUTION}","entries":"{entries}","mistakes":1,"status":"playing"}}"#
+        )
+    }
+
+    #[test]
+    fn round_trip_keeps_both_levels() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        let s = sample();
+        let s = Session::restore(
+            *s.puzzle(),
+            *s.solution(),
+            *s.entries(),
+            s.mistakes(),
+            s.status(),
+            Difficulty::Easy,
+            Difficulty::Hard,
+        )
+        .unwrap();
+        store.save(&s).unwrap();
+        let loaded = store.load().unwrap().unwrap();
+        assert_eq!(loaded.difficulty(), Difficulty::Easy);
+        assert_eq!(loaded.last_difficulty(), Difficulty::Hard);
+    }
+
+    #[test]
+    fn v1_save_loads_as_medium_with_progress_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        fs::write(store.file_path(), v1_file()).unwrap();
+        let s = store.load().unwrap().unwrap();
+        assert_eq!(s.difficulty(), Difficulty::Medium);
+        assert_eq!(s.last_difficulty(), Difficulty::Medium);
+        assert_eq!(s.entries()[2], 4);
+        assert_eq!(s.mistakes(), 1);
+        assert_eq!(s.status(), GameStatus::Playing);
+    }
+
+    #[test]
+    fn v1_save_is_rewritten_as_v2() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        fs::write(store.file_path(), v1_file()).unwrap();
+        let s = store.load().unwrap().unwrap();
+        store.save(&s).unwrap();
+        let v: serde_json::Value =
+            serde_json::from_slice(&fs::read(store.file_path()).unwrap()).unwrap();
+        assert_eq!(v["version"], 2);
+        assert_eq!(v["difficulty"], "medium");
+        assert_eq!(v["last_difficulty"], "medium");
+    }
+
+    #[test]
+    fn unknown_or_missing_level_is_corrupt() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        store.save(&sample()).unwrap();
+        let good = fs::read_to_string(store.file_path()).unwrap();
+
+        let unknown = good.replace("\"difficulty\":\"medium\"", "\"difficulty\":\"expert\"");
+        assert_ne!(unknown, good);
+        fs::write(store.file_path(), &unknown).unwrap();
+        assert!(matches!(store.load(), Err(StoreError::Corrupt(_))));
+
+        let mut v: serde_json::Value = serde_json::from_str(&good).unwrap();
+        v.as_object_mut().unwrap().remove("last_difficulty");
+        fs::write(store.file_path(), v.to_string()).unwrap();
+        assert!(matches!(store.load(), Err(StoreError::Corrupt(_))));
+    }
+
+    #[test]
+    fn last_difficulty_hint_survives_other_damage() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        assert_eq!(store.last_difficulty_hint(), None); // no file
+
+        let damaged = r#"{"version":2,"last_difficulty":"hard","puzzle":"broken"}"#;
+        fs::write(store.file_path(), damaged).unwrap();
+        assert!(store.load().is_err());
+        assert_eq!(store.last_difficulty_hint(), Some(Difficulty::Hard));
+
+        fs::write(store.file_path(), b"garbage").unwrap();
+        assert_eq!(store.last_difficulty_hint(), None);
+
+        let unknown = r#"{"version":2,"last_difficulty":"expert"}"#;
+        fs::write(store.file_path(), unknown).unwrap();
+        assert_eq!(store.last_difficulty_hint(), None);
     }
 }
