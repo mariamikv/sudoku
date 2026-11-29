@@ -159,6 +159,7 @@ const TECHNIQUES: &[TechniqueFn] = &[
     hidden_triple,
     x_wing,
     swordfish,
+    xy_wing,
 ];
 
 /// Grades a puzzle by the hardest technique tier needed to solve it.
@@ -434,6 +435,48 @@ fn fish(grid: &CandidateGrid, n: usize, technique: Technique) -> Option<Step> {
     None
 }
 
+/// XY-Wing: a pivot cell {x,y} sees two pincer cells {x,z} and {y,z}.
+/// Whatever the pivot holds, one pincer is z, so z leaves every cell that
+/// sees both pincers.
+fn xy_wing(grid: &CandidateGrid) -> Option<Step> {
+    let bivalue = |i: usize| grid.candidates(i).count_ones() == 2;
+    for pivot in (0..CELLS).filter(|&i| bivalue(i)) {
+        let xy = grid.candidates(pivot);
+        let wings: Vec<usize> = (0..CELLS)
+            .filter(|&i| sees(pivot, i) && bivalue(i))
+            .filter(|&i| (grid.candidates(i) & xy).count_ones() == 1)
+            .collect();
+        for &a in &wings {
+            let xz = grid.candidates(a);
+            let z = xz & !xy;
+            let yz = (xy & !xz) | z;
+            for &b in wings
+                .iter()
+                .filter(|&&b| b != a && grid.candidates(b) == yz)
+            {
+                let eliminations: Vec<(u8, u8)> = (0..CELLS)
+                    .filter(|&j| j != a && j != b && sees(a, j) && sees(b, j))
+                    .filter(|&j| grid.candidates(j) & z != 0)
+                    .map(|j| (j as u8, z.trailing_zeros() as u8))
+                    .collect();
+                if !eliminations.is_empty() {
+                    return Some(Step {
+                        technique: Technique::XyWing,
+                        placements: Vec::new(),
+                        eliminations,
+                    });
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Whether distinct cells `i` and `j` share a row, column or box.
+fn sees(i: usize, j: usize) -> bool {
+    i != j && (row_of(i) == row_of(j) || col_of(i) == col_of(j) || box_of(i) == box_of(j))
+}
+
 /// Naked subset of size `n`: `n` cells of a unit whose candidates together
 /// are exactly `n` digits. Those digits leave every other cell of the unit.
 fn naked_subset(grid: &CandidateGrid, n: usize, technique: Technique) -> Option<Step> {
@@ -553,10 +596,6 @@ mod tests {
     const PUZZLE: &str =
         "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
 
-    fn peers(i: usize, j: usize) -> bool {
-        i != j && (row_of(i) == row_of(j) || col_of(i) == col_of(j) || box_of(i) == box_of(j))
-    }
-
     #[test]
     fn difficulty_is_ordered() {
         assert!(Difficulty::Easy < Difficulty::Medium);
@@ -608,7 +647,7 @@ mod tests {
         assert_eq!(grid.board().get(2), 4);
         assert_eq!(grid.candidates(2), 0);
         for j in 0..CELLS {
-            if peers(2, j) {
+            if sees(2, j) {
                 assert_eq!(grid.candidates(j) & (1 << 4), 0, "peer {j}");
             } else if j != 2 {
                 assert_eq!(grid.candidates(j), board.candidates(j), "non-peer {j}");
@@ -804,6 +843,7 @@ mod tests {
             hidden_triple,
             x_wing,
             swordfish,
+            xy_wing,
         ];
         assert_eq!(TECHNIQUES.len(), order.len());
         // Compare addresses (`std::ptr::fn_addr_eq` needs Rust 1.85; MSRV is 1.75).
@@ -1128,5 +1168,44 @@ mod tests {
             hard[0].eliminations,
             vec![(25, 7), (46, 7), (48, 7), (52, 7)]
         );
+    }
+
+    // ---- Task 1.7: XY-Wing ----
+
+    #[test]
+    fn xy_wing_with_pincers_in_row_and_column() {
+        // Pivot 0 = {1,2}; pincers 4 = {1,3} (row 0) and 36 = {2,3}
+        // (column 0). Whichever digit the pivot takes, one pincer is 3, so 3
+        // leaves cell 40, the only cell that sees both pincers.
+        let grid = grid_with_each(&[(0, &[1, 2]), (4, &[1, 3]), (36, &[2, 3])]);
+        let step = xy_wing(&grid).expect("xy-wing on pivot 0");
+        assert_eq!(step.technique, Technique::XyWing);
+        assert!(step.placements.is_empty());
+        assert_eq!(step.eliminations, vec![(40, 3)]);
+    }
+
+    #[test]
+    fn xy_wing_with_a_pincer_in_the_pivot_box() {
+        // Pivot 0 = {1,2}; pincers 10 = {1,3} (box 0) and 6 = {2,3} (row 0).
+        // Cells 1, 2 (row 0 in box 0) and 15, 16, 17 (row 1 in box 2) see
+        // both pincers.
+        let grid = grid_with_each(&[(0, &[1, 2]), (10, &[1, 3]), (6, &[2, 3])]);
+        let step = xy_wing(&grid).expect("xy-wing on pivot 0");
+        assert_eq!(step.eliminations, elims(3, &[1, 2, 15, 16, 17]));
+    }
+
+    #[test]
+    fn xy_wing_needs_the_full_pattern() {
+        let empty = CandidateGrid::new(&Board::empty());
+        assert!(xy_wing(&empty).is_none());
+
+        // Both pincers are {1,3}: the pivot's 2 is not covered, so no wing.
+        let grid = grid_with_each(&[(0, &[1, 2]), (4, &[1, 3]), (36, &[1, 3])]);
+        assert!(xy_wing(&grid).is_none());
+
+        // Once applied, the same wing has nothing left to remove.
+        let mut grid = grid_with_each(&[(0, &[1, 2]), (4, &[1, 3]), (36, &[2, 3])]);
+        grid.apply(&xy_wing(&grid).unwrap());
+        assert!(xy_wing(&grid).is_none());
     }
 }

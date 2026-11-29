@@ -5,7 +5,7 @@
 - [x] 1.4 Naked pair, hidden pair. Unit tests; a reference puzzle → Medium
 - [x] 1.5 Naked triple, hidden triple. Unit tests
 - [x] 1.6 X-Wing, Swordfish (rows and columns). Unit tests; X-Wing reference puzzle → Hard
-- [ ] 1.7 XY-Wing. Unit test
+- [x] 1.7 XY-Wing. Unit test
 - [ ] 1.8 Unrated detection (a known puzzle needing chains → `None`, no panic). Test that the hidden single comes before an available X-Wing
 - [ ] 1.9 Property test: for any generated puzzle, the grader's final board equals `solve()` whenever the grade is `Some`
 
