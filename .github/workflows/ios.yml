@@ -49,15 +49,22 @@ jobs:
           brew install xcodegen
           cd ios && xcodegen generate
 
-      - name: Pick a simulator
+      - name: Pick simulators
         id: sim
         run: |
+          echo "Available iPhones:"
+          xcrun simctl list devices available | grep iPhone || true
           udid=$(xcrun simctl list devices available -j | jq -r '
             [.devices | to_entries[] | select(.key | test("iOS")) | .value[]
              | select(.name | startswith("iPhone"))] | last | .udid')
-          echo "Using simulator $udid"
-          xcrun simctl list devices available | grep "$udid"
+          echo "Main simulator: $udid"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          # Smallest screen for the layout check: iPhone SE (3rd generation) if
+          # this Xcode still ships it, else the same main simulator.
+          runtime=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | last | .identifier')
+          small=$(xcrun simctl create "Small iPhone" com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation "$runtime" 2>/dev/null || echo "$udid")
+          echo "Small-screen simulator: $small"
+          echo "small=$small" >> "$GITHUB_OUTPUT"
 
       - name: Test
         run: |
@@ -67,20 +74,39 @@ jobs:
             -project ios/Sudoku.xcodeproj \
             -scheme Sudoku \
             -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath ios/build/DerivedData \
             -resultBundlePath ios/build/TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             | tee ios/build/xcodebuild.log | grep -E "error:|warning: .*\.swift|Test Case|Executed|\*\* TEST" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" ios/build/xcodebuild.log
 
+      - name: Layout on the small-screen simulator (dark appearance)
+        run: |
+          set -o pipefail
+          xcrun simctl boot "${{ steps.sim.outputs.small }}" || true
+          xcrun simctl ui "${{ steps.sim.outputs.small }}" appearance dark
+          xcodebuild test-without-building \
+            -project ios/Sudoku.xcodeproj \
+            -scheme Sudoku \
+            -destination "id=${{ steps.sim.outputs.small }}" \
+            -derivedDataPath ios/build/DerivedData \
+            -resultBundlePath ios/build/SmallScreen.xcresult \
+            -only-testing:SudokuUITests/LayoutTests \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee ios/build/xcodebuild-small.log | grep -E "error:|Test Case|Executed|\*\* TEST" || true
+          grep -q "\*\* TEST EXECUTE SUCCEEDED \*\*\|\*\* TEST SUCCEEDED \*\*" ios/build/xcodebuild-small.log
+
       - name: Export test screenshots
         if: always()
         run: |
-          mkdir -p ios/build/attachments
-          if [ -d ios/build/TestResults.xcresult ]; then
-            xcrun xcresulttool export attachments \
-              --path ios/build/TestResults.xcresult \
-              --output-path ios/build/attachments || true
-          fi
+          for r in TestResults SmallScreen; do
+            mkdir -p "ios/build/attachments/$r"
+            if [ -d "ios/build/$r.xcresult" ]; then
+              xcrun xcresulttool export attachments \
+                --path "ios/build/$r.xcresult" \
+                --output-path "ios/build/attachments/$r" || true
+            fi
+          done
 
       - name: Upload results
         if: always()
@@ -88,6 +114,6 @@ jobs:
         with:
           name: ios-test-results
           path: |
-            ios/build/xcodebuild.log
+            ios/build/xcodebuild*.log
             ios/build/attachments
           retention-days: 14
