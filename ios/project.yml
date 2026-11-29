@@ -40,6 +40,7 @@ targets:
     scheme:
       testTargets:
         - SudokuTests
+        - SudokuUITests
       gatherCoverageData: false
   SudokuTests:
     type: bundle.unit-test
@@ -52,3 +53,15 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: io.github.mariamikv.sudoku.tests
+  SudokuUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SudokuUITests
+    dependencies:
+      - target: Sudoku
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mariamikv.sudoku.uitests
+        TEST_TARGET_NAME: Sudoku

@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// App entry point. The game screen arrives in tasks 7.2–7.6.
 @main
 struct SudokuApp: App {
+    @StateObject private var model = GameModel(makeEngine: {
+        GameController(storageDir: GameStorage.directory().path)
+    })
+
     var body: some Scene {
         WindowGroup {
-            Text("Sudoku")
+            ContentView(model: model)
         }
     }
 }
