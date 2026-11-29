@@ -24,7 +24,7 @@
 
 ## 4. FFI
 - [x] 4.1 UniFFI `Difficulty` enum; `GameController.new_game(difficulty)`; `GameSnapshot.difficulty` / `last_difficulty`. Android `GameViewModel.newGame()` passes the last level until 5.1
-- [ ] 4.2 Regenerate bindings (`scripts/gen-bindings.sh`), build Android native libs; bindings stay uncommitted
+- [x] 4.2 Regenerate bindings (`scripts/gen-bindings.sh`), build Android native libs; bindings stay uncommitted. Verified: Kotlin + Swift bindings have `newGame(difficulty)`; `scripts/build-android.sh debug` builds all 3 ABIs; `testDebugUnitTest` passes; outputs are git-ignored. `connectedDebugAndroidTest` not run (no device attached)
 
 ## 5. Android
 - [ ] 5.1 `GameViewModel.newGame(difficulty)`; UI state exposes `difficulty`, `lastDifficulty`, `levelSheetVisible`
