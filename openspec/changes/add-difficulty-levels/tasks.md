@@ -27,9 +27,9 @@
 - [x] 4.2 Regenerate bindings (`scripts/gen-bindings.sh`), build Android native libs; bindings stay uncommitted. Verified: Kotlin + Swift bindings have `newGame(difficulty)`; `scripts/build-android.sh debug` builds all 3 ABIs; `testDebugUnitTest` passes; outputs are git-ignored. `connectedDebugAndroidTest` not run (no device attached)
 
 ## 5. Android
-- [ ] 5.1 `GameViewModel.newGame(difficulty)`; UI state exposes `difficulty`, `lastDifficulty`, `levelSheetVisible`
+- [x] 5.1 `GameViewModel.newGame(difficulty)`; UI state exposes `difficulty`, `lastDifficulty`, `levelSheetVisible`. ViewModel tests for open / cancel / pick written here (test-first) rather than in 5.3; `GameRoute` repeats the last level until 5.2 wires the sheet
 - [ ] 5.2 Header shows level; `LevelSheet` (`ModalBottomSheet`) opened from popup New Game, preselect, Cancel back to popup; string resources
-- [ ] 5.3 ViewModel tests (sheet open/cancel/pick → newGame(level)); Compose UI test: win → New Game → Hard → header "Hard"
+- [ ] 5.3 Compose UI test: win → New Game → Hard → header "Hard" (ViewModel tests are in 5.1)
 
 ## 6. iOS (with `add-mvp-sudoku-game` 7.x)
 - [ ] 6.1 Header level, level sheet from popup New Game, preselect + Cancel; `newGame(difficulty)` via `Task.detached`

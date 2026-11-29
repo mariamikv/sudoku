@@ -35,6 +35,8 @@ class GameViewModelTest {
         mistakes: Int = 0,
         selected: Int? = null,
         tag: Int = 0,
+        difficulty: Difficulty = Difficulty.MEDIUM,
+        lastDifficulty: Difficulty = difficulty,
     ) = GameSnapshot(
         cells = ByteArray(81).also { it[0] = tag.toByte() },
         givens = List(81) { false },
@@ -50,8 +52,8 @@ class GameViewModelTest {
         lastError = null,
         errorSeq = 0u,
         remaining = ByteArray(9) { 9 },
-        difficulty = Difficulty.MEDIUM,
-        lastDifficulty = Difficulty.MEDIUM,
+        difficulty = difficulty,
+        lastDifficulty = lastDifficulty,
     )
 
     /** Records calls in order and returns a canned snapshot for each. */
@@ -61,7 +63,7 @@ class GameViewModelTest {
         private fun record(call: String): GameSnapshot { calls += call; return next }
         override fun enter(digit: UByte) = record("enter($digit)")
         override fun lastSaveError(): String? = null
-        override fun newGame(difficulty: Difficulty) = record("newGame")
+        override fun newGame(difficulty: Difficulty) = record("newGame($difficulty)")
         override fun restart() = record("restart")
         override fun select(index: UByte) = record("select($index)")
         override fun snapshot() = record("snapshot")
@@ -119,14 +121,14 @@ class GameViewModelTest {
         val vm = viewModel(engine)
         engine.next = snap(tag = 7)
 
-        vm.newGame()
+        vm.newGame(Difficulty.EASY)
         assertTrue(vm.state.value.generating)
-        vm.newGame() // a second tap while generating is ignored
+        vm.newGame(Difficulty.HARD) // a second tap while generating is ignored
         advanceUntilIdle()
 
         assertFalse(vm.state.value.generating)
         assertEquals(7, vm.state.value.snapshot!!.cells[0].toInt())
-        assertEquals(1, engine.calls.count { it == "newGame" })
+        assertEquals(listOf("newGame(EASY)"), engine.calls.filter { it.startsWith("newGame") })
     }
 
     @Test
@@ -139,5 +141,60 @@ class GameViewModelTest {
         val s = vm.state.value.snapshot!!
         assertEquals(GameStatus.LOST, s.status)
         assertEquals(listOf(GameAction.RESTART, GameAction.NEW_GAME), s.actions)
+    }
+
+    // ---- add-difficulty-levels task 5.1: level sheet ----
+
+    @Test
+    fun levelsComeFromTheSnapshot() = runTest(dispatcher) {
+        val engine = FakeEngine().apply {
+            next = snap(difficulty = Difficulty.HARD, lastDifficulty = Difficulty.EASY)
+        }
+        val vm = viewModel(engine)
+        assertEquals(Difficulty.HARD, vm.state.value.difficulty)
+        assertEquals(Difficulty.EASY, vm.state.value.lastDifficulty)
+    }
+
+    @Test
+    fun levelSheetOpensOnlyWhenNewGameIsAvailable() = runTest(dispatcher) {
+        val engine = FakeEngine()
+        val vm = viewModel(engine)
+        vm.openLevelSheet() // playing: New Game is not offered
+        assertFalse(vm.state.value.levelSheetVisible)
+
+        engine.next = snap(status = GameStatus.LOST, mistakes = 3)
+        vm.enter(4)
+        advanceUntilIdle()
+        vm.openLevelSheet()
+        assertTrue(vm.state.value.levelSheetVisible)
+    }
+
+    @Test
+    fun cancellingTheSheetGoesBackWithoutANewGame() = runTest(dispatcher) {
+        val engine = FakeEngine().apply { next = snap(status = GameStatus.WON) }
+        val vm = viewModel(engine)
+        vm.openLevelSheet()
+        vm.dismissLevelSheet()
+        advanceUntilIdle()
+        assertFalse(vm.state.value.levelSheetVisible)
+        assertEquals(GameStatus.WON, vm.state.value.snapshot!!.status)
+        assertEquals(listOf("snapshot"), engine.calls)
+    }
+
+    @Test
+    fun pickingALevelClosesTheSheetAndStartsThatLevel() = runTest(dispatcher) {
+        val engine = FakeEngine().apply { next = snap(status = GameStatus.WON) }
+        val vm = viewModel(engine)
+        vm.openLevelSheet()
+        engine.next = snap(difficulty = Difficulty.HARD)
+
+        vm.newGame(Difficulty.HARD)
+        assertFalse(vm.state.value.levelSheetVisible)
+        assertTrue(vm.state.value.generating)
+        advanceUntilIdle()
+
+        assertEquals(listOf("snapshot", "newGame(HARD)"), engine.calls)
+        assertEquals(Difficulty.HARD, vm.state.value.difficulty)
+        assertFalse(vm.state.value.generating)
     }
 }

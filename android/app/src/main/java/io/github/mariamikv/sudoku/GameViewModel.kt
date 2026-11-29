@@ -3,6 +3,7 @@ package io.github.mariamikv.sudoku
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.mariamikv.sudoku.core.Difficulty
+import io.github.mariamikv.sudoku.core.GameAction
 import io.github.mariamikv.sudoku.core.GameControllerInterface
 import io.github.mariamikv.sudoku.core.GameSnapshot
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,7 +23,15 @@ data class GameUiState(
     val snapshot: GameSnapshot? = null,
     /** True while a new puzzle is being generated. */
     val generating: Boolean = false,
-)
+    /** True while the Easy / Medium / Hard sheet is open (opened from New Game). */
+    val levelSheetVisible: Boolean = false,
+) {
+    /** Level of the current game, as the core reports it. */
+    val difficulty: Difficulty? get() = snapshot?.difficulty
+
+    /** Level to preselect in the sheet: the last one picked, as the core reports it. */
+    val lastDifficulty: Difficulty? get() = snapshot?.lastDifficulty
+}
 
 /**
  * Forwards user intents to the Rust core and exposes the latest snapshot.
@@ -56,18 +65,27 @@ class GameViewModel(
 
     fun restart() = perform { restart() }
 
-    fun newGame() {
+    /** New Game was tapped in a popup: show the level sheet. Ignored unless the core offers New Game. */
+    fun openLevelSheet() {
+        val snapshot = _state.value.snapshot ?: return
+        if (_state.value.generating || GameAction.NEW_GAME !in snapshot.actions) return
+        _state.update { it.copy(levelSheetVisible = true) }
+    }
+
+    /** Cancel: close the sheet. The popup it came from shows again. */
+    fun dismissLevelSheet() = _state.update { it.copy(levelSheetVisible = false) }
+
+    /** A level was picked: close the sheet and generate a puzzle at [level]. */
+    fun newGame(level: Difficulty) {
         if (_state.value.generating) return
-        _state.update { it.copy(generating = true) }
-        // Until the level picker lands (task 5.x), repeat the last level picked.
-        val level = _state.value.snapshot?.lastDifficulty ?: Difficulty.MEDIUM
+        _state.update { it.copy(generating = true, levelSheetVisible = false) }
         perform { newGame(level) }
     }
 
     private fun perform(action: GameControllerInterface.() -> GameSnapshot) {
         viewModelScope.launch {
             val snapshot = withContext(worker) { engine.await().action() }
-            _state.value = GameUiState(snapshot = snapshot, generating = false)
+            _state.update { it.copy(snapshot = snapshot, generating = false) }
         }
     }
 

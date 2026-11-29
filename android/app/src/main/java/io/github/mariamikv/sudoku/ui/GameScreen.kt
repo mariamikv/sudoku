@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mariamikv.sudoku.GameUiState
 import io.github.mariamikv.sudoku.GameViewModel
 import io.github.mariamikv.sudoku.R
+import io.github.mariamikv.sudoku.core.Difficulty
 import io.github.mariamikv.sudoku.core.GameAction
 import io.github.mariamikv.sudoku.core.GameSnapshot
 import io.github.mariamikv.sudoku.core.GameStatus
@@ -61,7 +62,8 @@ fun GameRoute(viewModel: GameViewModel) {
         onSelect = viewModel::select,
         onDigit = viewModel::enter,
         onRestart = viewModel::restart,
-        onNewGame = viewModel::newGame,
+        // The level sheet arrives in task 5.2; until then, repeat the last level.
+        onNewGame = { viewModel.newGame(state.lastDifficulty ?: Difficulty.MEDIUM) },
     )
 }
 
