@@ -148,7 +148,14 @@ type TechniqueFn = fn(&CandidateGrid) -> Option<Step>;
 
 /// Techniques from easiest to hardest. The grader always uses the first one
 /// that applies.
-const TECHNIQUES: &[TechniqueFn] = &[naked_single, hidden_single, pointing, claiming];
+const TECHNIQUES: &[TechniqueFn] = &[
+    naked_single,
+    hidden_single,
+    pointing,
+    claiming,
+    naked_pair,
+    hidden_pair,
+];
 
 /// Grades a puzzle by the hardest technique tier needed to solve it.
 ///
@@ -337,6 +344,130 @@ fn eliminate_outside(
         placements: Vec::new(),
         eliminations,
     })
+}
+
+/// Naked pair: two cells of a unit share the same two candidates. Those
+/// digits can be removed from the rest of the unit.
+fn naked_pair(grid: &CandidateGrid) -> Option<Step> {
+    naked_subset(grid, 2, Technique::NakedPair)
+}
+
+/// Hidden pair: two digits of a unit fit only in the same two cells. Every
+/// other candidate can be removed from those cells.
+fn hidden_pair(grid: &CandidateGrid) -> Option<Step> {
+    hidden_subset(grid, 2, Technique::HiddenPair)
+}
+
+/// Naked subset of size `n`: `n` cells of a unit whose candidates together
+/// are exactly `n` digits. Those digits leave every other cell of the unit.
+fn naked_subset(grid: &CandidateGrid, n: usize, technique: Technique) -> Option<Step> {
+    for unit in &UNITS {
+        let cells: Vec<usize> = unit
+            .iter()
+            .map(|&i| usize::from(i))
+            .filter(|&i| (2..=n as u32).contains(&grid.candidates(i).count_ones()))
+            .collect();
+        let step = find_combination(&cells, n, &mut |subset: &[usize]| {
+            let digits = subset.iter().fold(0u16, |m, &i| m | grid.candidates(i));
+            if digits.count_ones() as usize != n {
+                return None;
+            }
+            let eliminations: Vec<(u8, u8)> = unit
+                .iter()
+                .map(|&i| usize::from(i))
+                .filter(|i| !subset.contains(i))
+                .flat_map(|i| digits_of(grid.candidates(i) & digits).map(move |d| (i as u8, d)))
+                .collect();
+            (!eliminations.is_empty()).then(|| Step {
+                technique,
+                placements: Vec::new(),
+                eliminations,
+            })
+        });
+        if step.is_some() {
+            return step;
+        }
+    }
+    None
+}
+
+/// Hidden subset of size `n`: `n` digits of a unit that together fit in
+/// exactly `n` cells. Every other candidate leaves those cells.
+fn hidden_subset(grid: &CandidateGrid, n: usize, technique: Technique) -> Option<Step> {
+    for unit in &UNITS {
+        // For each digit, the positions (0..9 within the unit) where it fits.
+        let positions = |d: u8| -> u16 {
+            unit.iter().enumerate().fold(0, |m, (k, &i)| {
+                if grid.candidates(usize::from(i)) & (1 << d) != 0 {
+                    m | 1 << k
+                } else {
+                    m
+                }
+            })
+        };
+        let digits: Vec<u8> = (1..=9)
+            .filter(|&d| (2..=n as u32).contains(&positions(d).count_ones()))
+            .collect();
+        let step = find_combination(&digits, n, &mut |subset: &[u8]| {
+            let cells = subset.iter().fold(0u16, |m, &d| m | positions(d));
+            if cells.count_ones() as usize != n {
+                return None;
+            }
+            let keep = subset.iter().fold(0u16, |m, &d| m | 1 << d);
+            let eliminations: Vec<(u8, u8)> = unit
+                .iter()
+                .enumerate()
+                .filter(|&(k, _)| cells & (1 << k) != 0)
+                .flat_map(|(_, &i)| {
+                    digits_of(grid.candidates(usize::from(i)) & !keep).map(move |d| (i, d))
+                })
+                .collect();
+            (!eliminations.is_empty()).then(|| Step {
+                technique,
+                placements: Vec::new(),
+                eliminations,
+            })
+        });
+        if step.is_some() {
+            return step;
+        }
+    }
+    None
+}
+
+/// Digits whose bits are set in `mask`, ascending.
+fn digits_of(mask: u16) -> impl Iterator<Item = u8> {
+    (1..=9u8).filter(move |&d| mask & (1 << d) != 0)
+}
+
+/// Calls `f` on each `n`-element combination of `items` (in order) and
+/// returns the first `Some` it gives.
+fn find_combination<T: Copy, R>(
+    items: &[T],
+    n: usize,
+    f: &mut dyn FnMut(&[T]) -> Option<R>,
+) -> Option<R> {
+    fn go<T: Copy, R>(
+        items: &[T],
+        n: usize,
+        start: usize,
+        chosen: &mut Vec<T>,
+        f: &mut dyn FnMut(&[T]) -> Option<R>,
+    ) -> Option<R> {
+        if chosen.len() == n {
+            return f(chosen);
+        }
+        for k in start..items.len() {
+            chosen.push(items[k]);
+            let found = go(items, n, k + 1, chosen, f);
+            chosen.pop();
+            if found.is_some() {
+                return found;
+            }
+        }
+        None
+    }
+    go(items, n, 0, &mut Vec::with_capacity(n), f)
 }
 
 #[cfg(test)]
@@ -585,12 +716,163 @@ mod tests {
     }
 
     #[test]
-    fn locked_candidates_come_after_singles() {
-        let order: Vec<TechniqueFn> = vec![naked_single, hidden_single, pointing, claiming];
+    fn techniques_run_easiest_first() {
+        let order: Vec<TechniqueFn> = vec![
+            naked_single,
+            hidden_single,
+            pointing,
+            claiming,
+            naked_pair,
+            hidden_pair,
+        ];
         assert_eq!(TECHNIQUES.len(), order.len());
         // Compare addresses (`std::ptr::fn_addr_eq` needs Rust 1.85; MSRV is 1.75).
         for (a, b) in TECHNIQUES.iter().zip(&order) {
             assert_eq!(*a as usize, *b as usize);
         }
+    }
+
+    // ---- Task 1.4: pairs ----
+
+    /// An empty-board grid where each listed cell keeps only `digits`.
+    fn grid_with_only(cells: &[usize], digits: &[u8]) -> CandidateGrid {
+        let mut grid = CandidateGrid::new(&Board::empty());
+        for &i in cells {
+            for d in 1..=9 {
+                if !digits.contains(&d) {
+                    grid.eliminate(i, d);
+                }
+            }
+        }
+        grid
+    }
+
+    /// An empty-board grid with each of `digits` removed from `cells`.
+    fn grid_without_many(digits: &[u8], cells: &[usize]) -> CandidateGrid {
+        let mut grid = CandidateGrid::new(&Board::empty());
+        for &d in digits {
+            for &i in cells {
+                grid.eliminate(i, d);
+            }
+        }
+        grid
+    }
+
+    /// `(cell, digit)` for every cell in `cells` and digit in `digits`.
+    fn cross(cells: &[usize], digits: &[u8]) -> Vec<(u8, u8)> {
+        cells
+            .iter()
+            .flat_map(|&i| digits.iter().map(move |&d| (i as u8, d)))
+            .collect()
+    }
+
+    #[test]
+    fn naked_pair_clears_its_digits_from_the_unit() {
+        // Cells 0 and 1 can only hold 1 or 2, so 1 and 2 leave the rest of row 0.
+        let grid = grid_with_only(&[0, 1], &[1, 2]);
+        let step = naked_pair(&grid).expect("naked pair in row 0");
+        assert_eq!(step.technique, Technique::NakedPair);
+        assert!(step.placements.is_empty());
+        assert_eq!(step.eliminations, cross(&[2, 3, 4, 5, 6, 7, 8], &[1, 2]));
+    }
+
+    #[test]
+    fn naked_pair_in_a_column() {
+        // Cells 4 and 76 (column 4, different boxes) can only hold 6 or 9.
+        // No row or box holds both, so only column 4 qualifies.
+        let grid = grid_with_only(&[4, 76], &[6, 9]);
+        let step = naked_pair(&grid).expect("naked pair in column 4");
+        assert_eq!(
+            step.eliminations,
+            cross(&[13, 22, 31, 40, 49, 58, 67], &[6, 9])
+        );
+    }
+
+    #[test]
+    fn hidden_pair_clears_other_candidates_from_its_cells() {
+        // In row 0, digits 1 and 2 fit only in cells 0 and 1. Those cells
+        // lose every other candidate.
+        let grid = grid_without_many(&[1, 2], &[2, 3, 4, 5, 6, 7, 8]);
+        assert!(naked_pair(&grid).is_none());
+        let step = hidden_pair(&grid).expect("hidden pair in row 0");
+        assert_eq!(step.technique, Technique::HiddenPair);
+        assert!(step.placements.is_empty());
+        assert_eq!(step.eliminations, cross(&[0, 1], &[3, 4, 5, 6, 7, 8, 9]));
+    }
+
+    #[test]
+    fn pairs_need_something_to_remove() {
+        let empty = CandidateGrid::new(&Board::empty());
+        assert!(naked_pair(&empty).is_none());
+        assert!(hidden_pair(&empty).is_none());
+
+        // Cells 0 and 1 are a naked pair in row 0 and in box 0. Once both
+        // eliminations are applied, they also form a hidden pair, but there
+        // is nothing left to remove.
+        let mut grid = grid_with_only(&[0, 1], &[1, 2]);
+        grid.apply(&naked_pair(&grid).unwrap()); // row 0
+        let in_box = naked_pair(&grid).expect("same pair in box 0");
+        // Cell 2 is in row 0 too, so it already lost 1 and 2.
+        assert_eq!(
+            in_box.eliminations,
+            cross(&[9, 10, 11, 18, 19, 20], &[1, 2])
+        );
+        grid.apply(&in_box);
+        assert!(naked_pair(&grid).is_none());
+        assert!(hidden_pair(&grid).is_none());
+    }
+
+    /// Grades `puzzle`, checks the replayed placements give the solver's
+    /// solution, and returns the grade.
+    fn grade_and_check(puzzle: &str) -> Grade {
+        let board = Board::parse(puzzle).unwrap();
+        let g = grade(&board);
+        let solution = crate::solver::solve(&board).unwrap();
+        let mut replay = board;
+        for s in &g.steps {
+            for &(i, d) in &s.placements {
+                replay.place(usize::from(i), d);
+            }
+        }
+        assert_eq!(replay, solution);
+        g
+    }
+
+    // Reference puzzles from the current Medium generator (seeds 528 and
+    // 1495). Singles get stuck on both; one pair step unlocks the rest.
+    const NAKED_PAIR_PUZZLE: &str =
+        "..32.....7..4.96..9.27.5.41...1..8...3..9..6...9..3...19.8.42.6..69.2..5.....19..";
+    const HIDDEN_PAIR_PUZZLE: &str =
+        "125.8....94.3...81.8...4...8.9..6.5..5..9..3..1.8..9.6...5...6.37...8.15....2.397";
+
+    #[test]
+    fn naked_pair_reference_puzzle_grades_medium() {
+        let g = grade_and_check(NAKED_PAIR_PUZZLE);
+        assert_eq!(g.difficulty, Some(Difficulty::Medium));
+        let hard: Vec<_> = g
+            .steps
+            .iter()
+            .filter(|s| s.technique.tier() > Difficulty::Easy)
+            .collect();
+        assert_eq!(hard.len(), 1);
+        assert_eq!(hard[0].technique, Technique::NakedPair);
+        assert_eq!(hard[0].eliminations, vec![(51, 4), (52, 2)]);
+    }
+
+    #[test]
+    fn hidden_pair_reference_puzzle_grades_medium() {
+        let g = grade_and_check(HIDDEN_PAIR_PUZZLE);
+        assert_eq!(g.difficulty, Some(Difficulty::Medium));
+        let hard: Vec<_> = g
+            .steps
+            .iter()
+            .filter(|s| s.technique.tier() > Difficulty::Easy)
+            .collect();
+        assert_eq!(hard.len(), 1);
+        assert_eq!(hard[0].technique, Technique::HiddenPair);
+        assert_eq!(
+            hard[0].eliminations,
+            vec![(49, 4), (49, 7), (50, 2), (50, 7)]
+        );
     }
 }
