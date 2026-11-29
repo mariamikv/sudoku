@@ -13,6 +13,18 @@ updates:
       # UniFFI is pinned to one exact version across sudoku-ffi, uniffi-bindgen
       # and the generated bindings; bump it by hand, all together.
       - dependency-name: "uniffi*"
+      # rand 0.9 pulls getrandom 0.3, whose Windows support needs MinGW's
+      # dlltool, so the core no longer builds on the dev machine's Windows GNU
+      # toolchain; it also renames the RNG API (PR #3, closed). The newer
+      # proptest/tempfile pull windows-sys 0.61 for the same reason (see
+      # core/Cargo.toml). Patch releases still come through. Revisit when the
+      # toolchain has dlltool or moves to MSVC.
+      - dependency-name: "rand"
+        versions: [">= 0.9"]
+      - dependency-name: "proptest"
+        versions: [">= 1.6"]
+      - dependency-name: "tempfile"
+        versions: [">= 3.11"]
 
   - package-ecosystem: gradle
     directory: /android
