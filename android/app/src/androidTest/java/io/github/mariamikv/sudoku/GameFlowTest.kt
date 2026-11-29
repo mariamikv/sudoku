@@ -68,9 +68,12 @@ class GameFlowTest {
         compose.waitUntilDoesNotExist(hasTestTag("game_over_dialog"), TIMEOUT)
         assertEquals(givensBefore, compose.givenCells())
 
-        // Lose again, then New Game: a different puzzle.
+        // Lose again, then New Game → pick Medium in the level sheet: a different puzzle.
         compose.makeThreeMistakes()
         compose.onNodeWithTag("dialog_new_game").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
+        compose.onNodeWithTag("level_medium").performClick()
+        compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
         compose.waitUntilDoesNotExist(hasTestTag("game_over_dialog"), TIMEOUT)
         compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0/3" }
         assertNotEquals(givensBefore, compose.givenCells())

@@ -1,6 +1,14 @@
 <resources>
     <string name="app_name">Sudoku</string>
+    <string name="difficulty_easy">Easy</string>
     <string name="difficulty_medium">Medium</string>
+    <string name="difficulty_hard">Hard</string>
+    <string name="level_sheet_title">Choose a level</string>
+    <string name="level_easy_hint">Every step has one obvious answer</string>
+    <string name="level_medium_hint">Needs a few pencil-mark tricks</string>
+    <string name="level_hard_hint">Needs advanced tricks like X-Wing</string>
+    <string name="level_last_picked">Last played</string>
+    <string name="cancel">Cancel</string>
     <string name="mistakes">Mistakes: %1$d/%2$d</string>
     <string name="restart">Restart</string>
     <string name="new_game">New Game</string>

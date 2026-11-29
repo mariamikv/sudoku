@@ -62,8 +62,9 @@ fun GameRoute(viewModel: GameViewModel) {
         onSelect = viewModel::select,
         onDigit = viewModel::enter,
         onRestart = viewModel::restart,
-        // The level sheet arrives in task 5.2; until then, repeat the last level.
-        onNewGame = { viewModel.newGame(state.lastDifficulty ?: Difficulty.MEDIUM) },
+        onNewGame = viewModel::openLevelSheet,
+        onPickLevel = viewModel::newGame,
+        onDismissLevelSheet = viewModel::dismissLevelSheet,
     )
 }
 
@@ -74,6 +75,8 @@ fun GameScreen(
     onDigit: (Int) -> Unit,
     onRestart: () -> Unit,
     onNewGame: () -> Unit,
+    onPickLevel: (Difficulty) -> Unit,
+    onDismissLevelSheet: () -> Unit,
 ) {
     Scaffold { padding ->
         val snapshot = state.snapshot
@@ -138,7 +141,15 @@ fun GameScreen(
             if (state.generating) {
                 GeneratingOverlay()
             } else {
-                EndOfGameDialog(snapshot, onRestart, onNewGame)
+                if (state.levelSheetVisible) {
+                    LevelSheet(
+                        lastPicked = snapshot.lastDifficulty,
+                        onPick = onPickLevel,
+                        onCancel = onDismissLevelSheet,
+                    )
+                } else {
+                    EndOfGameDialog(snapshot, onRestart, onNewGame)
+                }
             }
         }
     }
@@ -150,9 +161,10 @@ private fun Header(snapshot: GameSnapshot, mistakeFlash: Boolean) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
             Text(
-                stringResource(R.string.difficulty_medium),
+                difficultyLabel(snapshot.difficulty),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("difficulty"),
             )
         }
         Text(
