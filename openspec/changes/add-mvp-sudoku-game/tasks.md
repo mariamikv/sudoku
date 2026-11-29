@@ -54,7 +54,7 @@
 - [x] 7.8 Tests: XCTest for `GameModel`; XCUITest for Restart mid-game, Lost/Won popups, relaunch restore. All pass on the iOS simulator in CI (the win test solves the board through the UI)
 
 ## 8. Verification & release
-- [ ] 8.1 Manual QA on a real device per platform: kill app mid-game → progress restored
+- [~] 8.1 Manual QA on a real device per platform: kill app mid-game → progress restored. **Android done** on a Pixel 10 (Android 17, 2026-11-29): after 3 correct entries + 1 mistake, the board (all 81 cells), header and `game.json` were identical after (1) `kill -9` in the foreground, (2) `am force-stop`, (3) SIGKILL while in the background (cold relaunch, as the low-memory killer does); (4) a move followed instantly by `kill -9` was kept. **iPhone still to do.** Side finding: in dark mode with dynamic colour, player entries are near-white like the givens (only the weight differs)
 - [x] 8.2 Measure generation time on a mid-range device (< 50 ms p95). Pixel 10 (flagship, 2026-11-29, via `scripts/device-timing.sh`): Medium p95 12.7 ms (now graded; budget raised to 100 ms by add-difficulty-levels). Accepted by the user on the Pixel 10 result (a flagship, not mid-range), as for add-difficulty-levels 7.2
 - [x] 8.3 Resolve the open questions in `design.md` (resolved 2026-11-27)
 - [ ] 8.4 `openspec validate add-mvp-sudoku-game --strict`; archive after release
