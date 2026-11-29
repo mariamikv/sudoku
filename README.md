@@ -1,0 +1,122 @@
+# Sudoku
+
+[![Rust core](https://github.com/mariamikv/sudoku/actions/workflows/rust.yml/badge.svg)](https://github.com/mariamikv/sudoku/actions/workflows/rust.yml)
+[![iOS](https://github.com/mariamikv/sudoku/actions/workflows/ios.yml/badge.svg)](https://github.com/mariamikv/sudoku/actions/workflows/ios.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+An offline Sudoku game for **Android** and **iOS**. All game rules live in one shared
+**Rust** core; the two apps (Jetpack Compose and SwiftUI) only draw what the core
+reports and forward taps.
+
+Puzzles come in **Easy, Medium and Hard**, and the level is not guessed from the
+number of clues: every generated puzzle is solved by a *human-style* grader, and its
+level is the hardest technique a person needs.
+
+| iOS | iOS: level picker | iOS: dark mode, iPhone SE | Android |
+|---|---|---|---|
+| ![iOS Hard game](docs/screenshots/ios-hard-game.png) | ![iOS level sheet](docs/screenshots/ios-level-sheet.png) | ![iOS dark mode on iPhone SE](docs/screenshots/ios-dark-se.png) | ![Android level sheet](docs/screenshots/android-level-sheet.png) |
+
+## Features
+
+- **Three graded levels.** Easy needs only singles; Medium needs pairs or locked
+  candidates; Hard needs triples, X-Wing, Swordfish or XY-Wing. Puzzles that need
+  guessing are never generated.
+- **Exactly one solution**, checked for every puzzle, so "the right digit" is always
+  well defined.
+- **Three mistakes and you lose.** A wrong digit flashes red with a haptic; the third
+  one ends the game. Restart (same puzzle) or start a new one at any level.
+- **Never loses progress.** Every move is saved atomically; closing the app, a crash or
+  an update keeps the game. Old saves are migrated.
+- **Accessible.** Every cell has a spoken label (TalkBack / VoiceOver), light and dark
+  themes, portrait and landscape, down to the iPhone SE.
+
+## How the difficulty is decided
+
+The backtracking solver proves a puzzle has one solution, but says nothing about how
+hard it feels. So the core also has a **technique grader** that solves the way a person
+does, always using the easiest technique that makes progress:
+
+| Level | Techniques it may need |
+|---|---|
+| Easy | naked single, hidden single |
+| Medium | pointing, claiming, naked pair, hidden pair |
+| Hard | naked/hidden triple, X-Wing, Swordfish, XY-Wing |
+
+The generator digs a random full grid down to a minimal puzzle (usually too hard),
+then puts single clues back until the grade lands exactly on the requested level.
+Over 1,000 seeds per level, 100% / 100% / 99.8% of Easy / Medium / Hard puzzles grade
+exactly at their level (never harder), generated in 2 / 19 / 26 ms (p95, desktop).
+
+For comparison, the first version picked "Medium" by clue count alone: 92% of those
+puzzles turned out to be solvable with singles only. The full reasoning and
+measurements are in [the design notes](openspec/changes/add-difficulty-levels/design.md).
+
+## Architecture
+
+```
+            ┌──────────── Rust (core/) ─────────────┐
+            │ board · solver · grader · generator   │
+            │ session (rules) · store (save file)   │
+            └──────────────┬────────────────────────┘
+                           │ UniFFI: GameController → GameSnapshot
+             ┌─────────────┴─────────────┐
+     Kotlin bindings              Swift bindings
+             │                           │
+   Android (android/)               iOS (ios/)
+   Jetpack Compose,                 SwiftUI,
+   GameViewModel                    GameModel
+```
+
+The apps hold no game rules. Each tap calls the core, which returns an immutable
+`GameSnapshot` (cells, mistakes, status, available actions, level) for the UI to
+render. The solution never leaves the core.
+
+## Repository layout
+
+| Path | What's there |
+|---|---|
+| [`core/`](core/) | Rust workspace: `sudoku-core` (logic), `sudoku-ffi` (UniFFI API), pinned `uniffi-bindgen` |
+| [`android/`](android/) | Android app (Kotlin, Jetpack Compose) |
+| [`ios/`](ios/) | iOS app (Swift, SwiftUI); Xcode project generated with XcodeGen |
+| [`openspec/`](openspec/) | Requirements, designs and task lists ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
+| [`scripts/`](scripts/) | Build the Android libraries, the iOS XCFramework and the bindings |
+
+## Building and testing
+
+**Rust core** (any OS; needs a stable Rust toolchain):
+
+```sh
+cd core
+cargo test                          # unit, property and integration tests
+cargo test --release -- --ignored   # 1,000-seed level checks and timing gate
+cargo clippy --all-targets -- -D warnings
+```
+
+**Android** (Android Studio, NDK, `cargo-ndk`): see [`android/README.md`](android/README.md).
+
+```sh
+cd android
+./gradlew testDebugUnitTest          # ViewModel tests
+./gradlew connectedDebugAndroidTest  # UI tests on a device or emulator
+```
+
+**iOS** (macOS, Xcode, XcodeGen): see [`ios/README.md`](ios/README.md).
+
+```sh
+scripts/build-ios.sh                 # XCFramework + Swift bindings
+cd ios && xcodegen generate          # then open Sudoku.xcodeproj
+```
+
+CI runs the Rust checks on Linux and the iOS unit and UI tests on macOS simulators
+(including an iPhone SE in dark mode) on every push.
+
+## How it was built
+
+Requirements and tasks are written first as [OpenSpec](openspec/) changes: the
+[MVP](openspec/changes/add-mvp-sudoku-game/) and
+[difficulty levels](openspec/changes/add-difficulty-levels/). Each task in a
+`tasks.md` is one commit, implemented test-first.
+
+## License
+
+[MIT](LICENSE)

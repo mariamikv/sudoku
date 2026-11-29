@@ -1,0 +1,31 @@
+# Weekly dependency updates, one grouped pull request per ecosystem.
+# Security updates are raised separately as soon as an advisory appears.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /core
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+    ignore:
+      # UniFFI is pinned to one exact version across sudoku-ffi, uniffi-bindgen
+      # and the generated bindings; bump it by hand, all together.
+      - dependency-name: "uniffi*"
+
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    groups:
+      gradle:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

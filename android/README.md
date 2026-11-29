@@ -1,6 +1,6 @@
 # Sudoku — Android (Jetpack Compose)
 
-One screen, one Medium puzzle, 3 mistakes. All game rules live in the Rust core
+Levels: Easy / Medium / Hard (picked from New Game), 3 mistakes. All game rules live in the Rust core
 (`../core`). This app renders `GameSnapshot`s and forwards taps.
 
 ## Build & run
