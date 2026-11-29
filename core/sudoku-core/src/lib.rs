@@ -8,6 +8,7 @@
 pub mod board;
 pub mod game;
 pub mod generator;
+pub mod grader;
 pub mod session;
 pub mod solver;
 pub mod store;
@@ -15,6 +16,7 @@ pub mod store;
 pub use board::{Board, BoardError};
 pub use game::Game;
 pub use generator::{generate_medium, generate_medium_seeded, Puzzle};
+pub use grader::{Difficulty, Grade, Step, Technique};
 pub use session::{
     EnterOutcome, GameAction, GameSnapshot, GameStatus, Session, WrongEntry, MAX_MISTAKES,
 };
