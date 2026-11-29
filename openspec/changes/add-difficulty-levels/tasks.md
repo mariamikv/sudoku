@@ -20,7 +20,7 @@
 - [x] 3.1 `Session` keeps `difficulty` + `last_difficulty`; `start_new` takes the puzzle's level; snapshot fields
 - [x] 3.2 `Game::new_game(difficulty)`; first launch → Medium (the corrupt-file → readable `last_difficulty` rule needs v2 and is done in 3.3). FFI `new_game()` repeats the last level until 4.1
 - [x] 3.3 Save format v2 (`SAVE_VERSION = 2`); v1 → Medium migration; unknown or missing difficulty → corrupt; corrupt file → fresh game at its readable `last_difficulty` (`Store::last_difficulty_hint`), else Medium
-- [ ] 3.4 Tests for every scenario in `specs/game-session` and `specs/game-persistence` of this change (incl. v1 fixture file round-trip)
+- [x] 3.4 Tests for every scenario in `specs/game-session` and `specs/game-persistence` of this change (incl. v1 fixture file round-trip)
 
 ## 4. FFI
 - [ ] 4.1 UniFFI `Difficulty` enum; `GameController.new_game(difficulty)`; `GameSnapshot.difficulty` / `last_difficulty`
