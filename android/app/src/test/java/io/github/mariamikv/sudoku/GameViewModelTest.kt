@@ -1,6 +1,7 @@
 package io.github.mariamikv.sudoku
 
 import io.github.mariamikv.sudoku.core.GameAction
+import io.github.mariamikv.sudoku.core.Difficulty
 import io.github.mariamikv.sudoku.core.GameControllerInterface
 import io.github.mariamikv.sudoku.core.GameSnapshot
 import io.github.mariamikv.sudoku.core.GameStatus
@@ -49,6 +50,8 @@ class GameViewModelTest {
         lastError = null,
         errorSeq = 0u,
         remaining = ByteArray(9) { 9 },
+        difficulty = Difficulty.MEDIUM,
+        lastDifficulty = Difficulty.MEDIUM,
     )
 
     /** Records calls in order and returns a canned snapshot for each. */
@@ -58,7 +61,7 @@ class GameViewModelTest {
         private fun record(call: String): GameSnapshot { calls += call; return next }
         override fun enter(digit: UByte) = record("enter($digit)")
         override fun lastSaveError(): String? = null
-        override fun newGame() = record("newGame")
+        override fun newGame(difficulty: Difficulty) = record("newGame")
         override fun restart() = record("restart")
         override fun select(index: UByte) = record("select($index)")
         override fun snapshot() = record("snapshot")

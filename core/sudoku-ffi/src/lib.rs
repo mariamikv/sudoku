@@ -28,6 +28,14 @@ pub enum GameAction {
 }
 
 /// The most recent wrong entry: the UI shows `digit` in red at `index`.
+/// Puzzle level, graded by the solving techniques it needs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum Difficulty {
+    Easy,
+    Medium,
+    Hard,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct WrongEntry {
     pub index: u8,
@@ -51,6 +59,30 @@ pub struct GameSnapshot {
     pub error_seq: u32,
     /// Remaining count for digits 1..=9 (index 0 = digit 1).
     pub remaining: Vec<u8>,
+    /// Level of the current game.
+    pub difficulty: Difficulty,
+    /// Level to preselect for the next New Game (the last one picked).
+    pub last_difficulty: Difficulty,
+}
+
+impl From<core::Difficulty> for Difficulty {
+    fn from(d: core::Difficulty) -> Self {
+        match d {
+            core::Difficulty::Easy => Self::Easy,
+            core::Difficulty::Medium => Self::Medium,
+            core::Difficulty::Hard => Self::Hard,
+        }
+    }
+}
+
+impl From<Difficulty> for core::Difficulty {
+    fn from(d: Difficulty) -> Self {
+        match d {
+            Difficulty::Easy => Self::Easy,
+            Difficulty::Medium => Self::Medium,
+            Difficulty::Hard => Self::Hard,
+        }
+    }
 }
 
 impl From<core::GameStatus> for GameStatus {
@@ -88,6 +120,8 @@ impl From<core::GameSnapshot> for GameSnapshot {
             }),
             error_seq: s.error_seq,
             remaining: s.remaining,
+            difficulty: s.difficulty.into(),
+            last_difficulty: s.last_difficulty.into(),
         }
     }
 }
@@ -141,13 +175,12 @@ impl GameController {
         self.lock().restart().into()
     }
 
-    /// Starts a fresh puzzle. Available only after the game ends (lost or won).
-    pub fn new_game(&self) -> GameSnapshot {
-        // Until the level picker reaches the FFI (task 4.1), repeat the last
-        // level picked.
-        let mut game = self.lock();
-        let level = game.session().last_difficulty();
-        game.new_game(level).into()
+    /// Starts a fresh puzzle at `difficulty`. Available only after the game
+    /// ends (lost or won); otherwise returns the current snapshot unchanged.
+    /// Takes a few ms (Hard: up to ~300 ms on a slow phone), so call it off
+    /// the main thread.
+    pub fn new_game(&self, difficulty: Difficulty) -> GameSnapshot {
+        self.lock().new_game(difficulty.into()).into()
     }
 
     /// The last save failure, if the last save failed (for logging only).
@@ -174,6 +207,8 @@ mod tests {
         assert_eq!(s.max_mistakes, 3);
         assert_eq!(s.status, GameStatus::Playing);
         assert_eq!(s.actions, vec![GameAction::Restart]);
+        assert_eq!(s.difficulty, Difficulty::Medium);
+        assert_eq!(s.last_difficulty, Difficulty::Medium);
     }
 
     #[test]
@@ -218,9 +253,11 @@ mod tests {
         assert_eq!(reopened.status, GameStatus::Lost);
         assert_eq!(reopened.mistakes, 3);
 
-        let fresh = controller(dir.path()).new_game();
+        let fresh = controller(dir.path()).new_game(Difficulty::Hard);
         assert_eq!(fresh.status, GameStatus::Playing);
         assert_eq!(fresh.mistakes, 0);
+        assert_eq!(fresh.difficulty, Difficulty::Hard);
+        assert_eq!(fresh.last_difficulty, Difficulty::Hard);
     }
 
     #[test]
@@ -242,5 +279,17 @@ mod tests {
             h.join().unwrap();
         }
         assert!(c.last_save_error().is_none());
+    }
+
+    #[test]
+    fn difficulty_maps_both_ways() {
+        for (ffi, core) in [
+            (Difficulty::Easy, core::Difficulty::Easy),
+            (Difficulty::Medium, core::Difficulty::Medium),
+            (Difficulty::Hard, core::Difficulty::Hard),
+        ] {
+            assert_eq!(core::Difficulty::from(ffi), core);
+            assert_eq!(Difficulty::from(core), ffi);
+        }
     }
 }

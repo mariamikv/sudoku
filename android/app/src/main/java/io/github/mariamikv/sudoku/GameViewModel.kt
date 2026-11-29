@@ -2,6 +2,7 @@ package io.github.mariamikv.sudoku
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.mariamikv.sudoku.core.Difficulty
 import io.github.mariamikv.sudoku.core.GameControllerInterface
 import io.github.mariamikv.sudoku.core.GameSnapshot
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,7 +59,9 @@ class GameViewModel(
     fun newGame() {
         if (_state.value.generating) return
         _state.update { it.copy(generating = true) }
-        perform { newGame() }
+        // Until the level picker lands (task 5.x), repeat the last level picked.
+        val level = _state.value.snapshot?.lastDifficulty ?: Difficulty.MEDIUM
+        perform { newGame(level) }
     }
 
     private fun perform(action: GameControllerInterface.() -> GameSnapshot) {

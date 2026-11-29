@@ -23,7 +23,7 @@
 - [x] 3.4 Tests for every scenario in `specs/game-session` and `specs/game-persistence` of this change (incl. v1 fixture file round-trip)
 
 ## 4. FFI
-- [ ] 4.1 UniFFI `Difficulty` enum; `GameController.new_game(difficulty)`; `GameSnapshot.difficulty` / `last_difficulty`
+- [x] 4.1 UniFFI `Difficulty` enum; `GameController.new_game(difficulty)`; `GameSnapshot.difficulty` / `last_difficulty`. Android `GameViewModel.newGame()` passes the last level until 5.1
 - [ ] 4.2 Regenerate bindings (`scripts/gen-bindings.sh`), build Android native libs; bindings stay uncommitted
 
 ## 5. Android
