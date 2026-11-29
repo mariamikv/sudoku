@@ -8,7 +8,7 @@ use proptest::prelude::*;
 use std::time::{Duration, Instant};
 use sudoku_core::board::CELLS;
 use sudoku_core::generator::givens_range;
-use sudoku_core::{count_solutions, generate_seeded, solve, Board, Difficulty};
+use sudoku_core::{count_solutions, generate_seeded, grade, solve, Board, Difficulty};
 
 const LEVELS: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard];
 
@@ -32,16 +32,33 @@ proptest! {
     }
 }
 
-/// Medium (the only level the apps use until the picker lands): across
-/// 1,000 seeds, at least 99% are inside the Medium clue range.
+/// Spec (Difficulty Levels, "Exact grade"): across 1,000 seeds per level, at
+/// least 99% grade exactly at the level with a clue count in its range, and
+/// 100% grade at or below it (never Unrated). Every puzzle is unique and
+/// agrees with its solution.
 #[test]
 #[ignore = "slow in debug; run with --release -- --ignored"]
-fn medium_clue_range_over_1000_seeds() {
-    let range = givens_range(Difficulty::Medium);
-    let in_range = (0..1000u64)
-        .filter(|&seed| range.contains(&generate_seeded(Difficulty::Medium, seed).given_count()))
-        .count();
-    assert!(in_range >= 990, "only {in_range}/1000 in range");
+fn levels_over_1000_seeds() {
+    for d in LEVELS {
+        let range = givens_range(d);
+        let mut exact = 0;
+        let mut counts = std::collections::BTreeMap::new();
+        for seed in 0..1000u64 {
+            let p = generate_seeded(d, seed);
+            let board = Board::from_cells(&p.givens).unwrap();
+            assert_eq!(count_solutions(&board, 2), 1, "{d:?} seed {seed}");
+            assert!((0..CELLS).all(|i| p.givens[i] == 0 || p.givens[i] == p.solution[i]));
+            let g = grade(&board).difficulty;
+            assert!(g.is_some_and(|g| g <= d), "{d:?} seed {seed}: {g:?}");
+            let n = p.given_count();
+            *counts.entry(n).or_insert(0) += 1;
+            if g == Some(d) && range.contains(&n) {
+                exact += 1;
+            }
+        }
+        println!("{d:?}: {exact}/1000 exact; givens histogram {counts:?}");
+        assert!(exact >= 990, "{d:?}: only {exact}/1000 exact");
+    }
 }
 
 fn p95(mut samples: Vec<Duration>) -> Duration {

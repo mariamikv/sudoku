@@ -56,7 +56,7 @@ keep the best attempt (highest grade <= level, then in range, then fewest givens
 ```
 - Per-level clue ranges (a soft second guard; the grade decides the level):
   Easy 36–45, Medium 30–35, Hard 25–31.
-- Max attempts: Easy 5, Medium 20, Hard 40. If no attempt reaches the exact grade, return
+- Max attempts: Easy 5, Medium 30, Hard 40. If no attempt reaches the exact grade, return
   the attempt whose grade is closest **below** the target. Never return one above the target
   or Unrated.
 - Cost: one grade is ~25 µs (p95 ~85 µs) on desktop. The lookahead pass costs up to ~55
@@ -71,13 +71,25 @@ Adding clues in symmetric pairs, or allowing several lookahead passes, was also 
 pairs often jump from Hard straight to Easy, and extra passes added a long time tail without
 more hits.
 
-Measured with the final settings (200 seeds, desktop release build):
+Measured in task 2.2 (200 seeds, Medium at 20 attempts, desktop release build):
 
 | Level | Exact grade + range | p50 | p95 |
 |---|---|---|---|
 | Easy | 200/200 | 0.8 ms | 2.1 ms |
 | Medium | 197/200 | 3.6 ms | 19.7 ms |
 | Hard | 200/200 | 6.4 ms | 28.7 ms |
+
+Task 2.4 then ran 1,000 seeds per level (`levels_over_1000_seeds`). With Medium at 20 attempts
+it reached 989/1000, one short of the 99% target, so Medium went to 30 attempts. Final results:
+
+| Level | Exact grade + range (1,000 seeds) | Clue counts seen |
+|---|---|---|
+| Easy | 1000/1000 | 36–45, evenly spread |
+| Medium | 1000/1000 | 30–35, evenly spread |
+| Hard | 998/1000 | 25–32, mostly 27–31 |
+
+The clue ranges were left as they are: every level fills its range, and the two Hard misses
+are grade or range edge cases, well inside the 1% allowance. Medium p95 stayed at ~20 ms.
 
 **Alternatives considered:** a bundled puzzle bank (instant, exact, but repeats over time and
 adds a build step). Hybrid live + bank (two code paths). Both were rejected in brainstorming in
@@ -91,7 +103,7 @@ favour of generating everything on the device.
 | Generate Hard | < 300 ms | < 75 ms |
 
 Medium got a larger budget than first planned (50 → 100 ms on a phone). Medium is a narrow
-band, so it needs 20 attempts to reach ~99% exact grades. Generation runs off the UI thread
+band, so it needs 30 attempts to reach 99%+ exact grades. Generation runs off the UI thread
 behind the progress overlay, so ~100 ms is not noticeable. Chosen with the user during task 2.2.
 | Grade one puzzle | < 1 ms | < 0.25 ms |
 | Solve (unchanged) | < 1 ms | < 0.25 ms |
@@ -132,4 +144,4 @@ A second option is grading only after every k-th removal once givens are above t
   the ranges get tuned from the 1,000-seed property run.
 
 ## Open Questions
-- Exact clue ranges per level: settled during implementation from the property-test distribution.
+- None open. Clue ranges were checked against the 1,000-seed distribution in task 2.4 and kept.

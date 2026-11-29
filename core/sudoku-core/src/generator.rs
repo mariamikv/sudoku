@@ -43,7 +43,7 @@ pub fn givens_range(difficulty: Difficulty) -> RangeInclusive<usize> {
 pub fn max_attempts(difficulty: Difficulty) -> usize {
     match difficulty {
         Difficulty::Easy => 5,
-        Difficulty::Medium => 20,
+        Difficulty::Medium => 30,
         Difficulty::Hard => 40,
     }
 }
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(givens_range(Difficulty::Medium), 30..=35);
         assert_eq!(givens_range(Difficulty::Hard), 25..=31);
         assert_eq!(max_attempts(Difficulty::Easy), 5);
-        assert_eq!(max_attempts(Difficulty::Medium), 20);
+        assert_eq!(max_attempts(Difficulty::Medium), 30);
         assert_eq!(max_attempts(Difficulty::Hard), 40);
     }
 

@@ -39,7 +39,7 @@ tiers of the same name. A generated puzzle for a level SHALL have a grade equal 
 level, a unique solution, and a clue count inside the level's range (starting values:
 Easy 36–45, Medium 30–35, Hard 25–31). The generator SHALL never return an Unrated
 puzzle or one graded above the requested level. If no attempt within the retry limit
-(Easy 5, Medium 20, Hard 40) reaches the exact grade, it SHALL return the attempt
+(Easy 5, Medium 30, Hard 40) reaches the exact grade, it SHALL return the attempt
 graded closest below the requested level.
 
 #### Scenario: Exact grade
