@@ -55,6 +55,6 @@
 
 ## 8. Verification & release
 - [ ] 8.1 Manual QA on a real device per platform: kill app mid-game → progress restored
-- [ ] 8.2 Measure generation time on a mid-range device (< 50 ms p95)
+- [ ] 8.2 Measure generation time on a mid-range device (< 50 ms p95). Pixel 10 (flagship, 2026-11-29, via `scripts/device-timing.sh`): Medium p95 12.7 ms (now graded; budget raised to 100 ms by add-difficulty-levels). Mid-range device still to do
 - [x] 8.3 Resolve the open questions in `design.md` (resolved 2026-11-27)
 - [ ] 8.4 `openspec validate add-mvp-sudoku-game --strict`; archive after release
