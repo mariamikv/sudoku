@@ -29,6 +29,8 @@ final class FlowTests: XCTestCase {
         screenshot(app, "won")
 
         alert.buttons["New Game"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["level_medium"].waitForExistence(timeout: XCUIApplication.timeout))
+        app.buttons["level_medium"].tap()
         app.waitUntil { !app.alerts["Puzzle solved!"].exists }
         XCTAssertTrue(app.buttons["restart"].waitForExistence(timeout: XCUIApplication.timeout))
     }

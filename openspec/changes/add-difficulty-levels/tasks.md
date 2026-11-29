@@ -32,7 +32,7 @@
 - [x] 5.3 Compose UI test `winThenPickHard`: solve the board through the UI → win → New Game → last level preselected → Cancel back to the popup → Hard → header "Hard", also after recreation (ViewModel tests are in 5.1). Passes on the Pixel_10 emulator
 
 ## 6. iOS (with `add-mvp-sudoku-game` 7.x)
-- [ ] 6.1 Header level, level sheet from popup New Game, preselect + Cancel; `newGame(difficulty)` via `Task.detached`
+- [x] 6.1 Header level, level sheet from popup New Game, preselect + Cancel; `newGame(difficulty)` off the main thread (`GameModel` queue). `GameModel` level tests written here, as on Android (5.1); verified on the iOS simulator in CI
 - [ ] 6.2 XCTest for `GameModel` level flow; XCUITest pick Hard
 
 ## 7. Verification & release

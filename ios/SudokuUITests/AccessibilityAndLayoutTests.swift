@@ -50,7 +50,8 @@ final class LayoutTests: XCTestCase {
     func testLandscapeShowsBoardAndControls() {
         let app = XCUIApplication.launchFresh()
         XCUIDevice.shared.orientation = .landscapeLeft
-        app.waitUntil { app.cell(80).isHittable }
+        // Wait for the rotation to settle before checking what is on screen.
+        app.waitUntil { app.cell(80).isHittable && app.digit(9).isHittable && app.buttons["restart"].isHittable }
         XCTAssertTrue(app.digit(9).isHittable)
         XCTAssertTrue(app.buttons["restart"].isHittable)
         sleep(1) // let the rotation animation finish before the screenshot

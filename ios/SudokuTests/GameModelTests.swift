@@ -42,24 +42,24 @@ final class GameModelTests: XCTestCase {
         await model.settle()
         engine.next = snap(tag: 7)
 
-        model.newGame()
+        model.newGame(level: .easy)
         XCTAssertTrue(model.generating)
-        model.newGame() // a second tap while generating is ignored
+        model.newGame(level: .hard) // a second tap while generating is ignored
         await model.settle()
 
         XCTAssertFalse(model.generating)
         XCTAssertEqual(model.snapshot?.cells.first, 7)
-        XCTAssertEqual(engine.calls.filter { $0.hasPrefix("newGame") }, ["newGame(medium)"])
+        XCTAssertEqual(engine.calls.filter { $0.hasPrefix("newGame") }, ["newGame(easy)"])
     }
 
     func testNewGameRunsOffTheMainThread() async {
         let engine = FakeEngine(next: snap(status: .won))
         let model = GameModel(makeEngine: { engine })
         await model.settle()
-        model.newGame()
+        model.newGame(level: .easy)
         await model.settle()
         XCTAssertEqual(engine.mainThreadCalls, [], "engine calls must not block the UI thread")
-        XCTAssertTrue(engine.calls.contains("newGame(medium)"))
+        XCTAssertTrue(engine.calls.contains("newGame(easy)"))
     }
 
     func testLatestSnapshotWins() async {
@@ -70,6 +70,63 @@ final class GameModelTests: XCTestCase {
         await model.settle()
         XCTAssertEqual(model.snapshot?.status, .lost)
         XCTAssertEqual(model.snapshot?.actions, [.restart, .newGame])
+    }
+}
+
+// MARK: - Level sheet (add-difficulty-levels 6.1)
+
+@MainActor
+final class GameModelLevelTests: XCTestCase {
+
+    func testLevelsComeFromTheSnapshot() async {
+        let engine = FakeEngine(next: snap(difficulty: .hard, lastDifficulty: .easy))
+        let model = GameModel(makeEngine: { engine })
+        await model.settle()
+        XCTAssertEqual(model.difficulty, .hard)
+        XCTAssertEqual(model.lastDifficulty, .easy)
+    }
+
+    func testLevelSheetOpensOnlyWhenNewGameIsAvailable() async {
+        let engine = FakeEngine()
+        let model = GameModel(makeEngine: { engine })
+        await model.settle()
+        model.openLevelSheet() // playing: New Game is not offered
+        XCTAssertFalse(model.levelSheetVisible)
+
+        engine.next = snap(status: .lost, mistakes: 3)
+        model.enter(4)
+        await model.settle()
+        model.openLevelSheet()
+        XCTAssertTrue(model.levelSheetVisible)
+    }
+
+    func testCancellingTheSheetGoesBackWithoutANewGame() async {
+        let engine = FakeEngine(next: snap(status: .won))
+        let model = GameModel(makeEngine: { engine })
+        await model.settle()
+        model.openLevelSheet()
+        model.dismissLevelSheet()
+        await model.settle()
+        XCTAssertFalse(model.levelSheetVisible)
+        XCTAssertEqual(model.snapshot?.status, .won)
+        XCTAssertEqual(engine.calls, ["snapshot"])
+    }
+
+    func testPickingALevelClosesTheSheetAndStartsThatLevel() async {
+        let engine = FakeEngine(next: snap(status: .won))
+        let model = GameModel(makeEngine: { engine })
+        await model.settle()
+        model.openLevelSheet()
+        engine.next = snap(difficulty: .hard)
+
+        model.newGame(level: .hard)
+        XCTAssertFalse(model.levelSheetVisible)
+        XCTAssertTrue(model.generating)
+        await model.settle()
+
+        XCTAssertEqual(engine.calls, ["snapshot", "newGame(hard)"])
+        XCTAssertEqual(model.difficulty, .hard)
+        XCTAssertFalse(model.generating)
     }
 }
 

@@ -13,6 +13,13 @@ final class GameModel: ObservableObject {
     @Published private(set) var snapshot: GameSnapshot?
     /// True while a new puzzle is being generated.
     @Published private(set) var generating = false
+    /// True while the Easy / Medium / Hard sheet is open (opened from New Game).
+    @Published private(set) var levelSheetVisible = false
+
+    /// Level of the current game, as the core reports it.
+    var difficulty: Difficulty? { snapshot?.difficulty }
+    /// Level to preselect in the sheet: the last one picked, as the core reports it.
+    var lastDifficulty: Difficulty? { snapshot?.lastDifficulty }
 
     private let worker: Worker
 
@@ -35,12 +42,23 @@ final class GameModel: ObservableObject {
         perform { $0.restart() }
     }
 
-    /// Generates a new puzzle (only offered after the game ends). Repeats the
-    /// last level picked until the level sheet lands (add-difficulty-levels 6.1).
-    func newGame() {
+    /// New Game was tapped in a popup: show the level sheet. Ignored unless the
+    /// core offers New Game.
+    func openLevelSheet() {
+        guard let snapshot, !generating, snapshot.actions.contains(.newGame) else { return }
+        levelSheetVisible = true
+    }
+
+    /// Cancel: close the sheet. The popup it came from shows again.
+    func dismissLevelSheet() {
+        levelSheetVisible = false
+    }
+
+    /// A level was picked: close the sheet and generate a puzzle at `level`.
+    func newGame(level: Difficulty) {
         guard !generating else { return }
         generating = true
-        let level = snapshot?.lastDifficulty ?? .medium
+        levelSheetVisible = false
         perform { $0.newGame(difficulty: level) }
     }
 

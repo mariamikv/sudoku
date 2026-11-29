@@ -52,7 +52,7 @@ private struct GameScreen: View {
 
     private func popup(_ status: GameStatus) -> Binding<Bool> {
         Binding(
-            get: { snapshot.status == status && !model.generating && !answered },
+            get: { snapshot.status == status && !model.generating && !model.levelSheetVisible && !answered },
             set: { _ in }
         )
     }
@@ -69,19 +69,32 @@ private struct GameScreen: View {
             .alert("Game over", isPresented: popup(.lost)) {
                 Button("Restart", action: answer(model.restart))
                     .accessibilityIdentifier("dialog_restart")
-                Button("New Game", action: answer(model.newGame))
+                Button("New Game", action: answer(model.openLevelSheet))
                     .accessibilityIdentifier("dialog_new_game")
             } message: {
                 let n = Int(snapshot.maxMistakes)
                 Text(n == 1 ? "You made 1 mistake." : "You made \(n) mistakes.")
             }
             .alert("Puzzle solved!", isPresented: popup(.won)) {
-                Button("New Game", action: answer(model.newGame))
+                Button("New Game", action: answer(model.openLevelSheet))
                     .accessibilityIdentifier("dialog_new_game")
             } message: {
                 Text("Nice work. Ready for another one?")
             }
             .onReceive(model.$snapshot) { _ in answered = false }
+            // Cancel in the level sheet brings back the popup it came from.
+            .onChange(of: model.levelSheetVisible) { visible in if !visible { answered = false } }
+            .sheet(isPresented: Binding(
+                get: { model.levelSheetVisible },
+                set: { if !$0 { model.dismissLevelSheet() } }
+            )) {
+                LevelSheet(
+                    lastPicked: snapshot.lastDifficulty,
+                    onPick: { model.newGame(level: $0) },
+                    onCancel: model.dismissLevelSheet
+                )
+                .presentationDetents([.medium])
+            }
             .onChange(of: snapshot.errorSeq) { _ in showErrorFeedback() }
     }
 
@@ -143,7 +156,7 @@ struct HeaderView: View {
         HStack(alignment: .lastTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Sudoku").font(.largeTitle)
-                Text("Medium")
+                Text(snapshot.difficulty.label)
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .accessibilityIdentifier("difficulty")
