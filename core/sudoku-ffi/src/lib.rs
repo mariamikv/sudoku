@@ -143,7 +143,11 @@ impl GameController {
 
     /// Starts a fresh puzzle. Available only after the game ends (lost or won).
     pub fn new_game(&self) -> GameSnapshot {
-        self.lock().new_game().into()
+        // Until the level picker reaches the FFI (task 4.1), repeat the last
+        // level picked.
+        let mut game = self.lock();
+        let level = game.session().last_difficulty();
+        game.new_game(level).into()
     }
 
     /// The last save failure, if the last save failed (for logging only).

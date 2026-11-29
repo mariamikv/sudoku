@@ -94,7 +94,7 @@ fn win_then_new_game_then_reopen() {
     let first_puzzle = *game.session().puzzle();
 
     // New Game is ignored while playing.
-    game.new_game();
+    game.new_game(Difficulty::Medium);
     assert_eq!(game.session().puzzle(), &first_puzzle);
 
     while game.snapshot().status == GameStatus::Playing {
@@ -108,7 +108,7 @@ fn win_then_new_game_then_reopen() {
         GameStatus::Won
     );
 
-    let s = game.new_game();
+    let s = game.new_game(Difficulty::Medium);
     assert_eq!(s.status, GameStatus::Playing);
     assert_eq!(s.mistakes, 0);
     assert_ne!(game.session().puzzle(), &first_puzzle);
@@ -142,4 +142,52 @@ fn corrupt_save_starts_new_game_and_overwrites() {
     assert_eq!(game.snapshot().status, GameStatus::Playing);
     let text = std::fs::read_to_string(dir.path().join("game.json")).unwrap();
     assert!(text.contains("\"version\":1"));
+}
+
+// ---- add-difficulty-levels task 3.2: picking the level for a new game ----
+
+fn lose(game: &mut Game) {
+    let i = first_empty(game);
+    game.select(i);
+    for _ in 0..3 {
+        game.enter(wrong_digit(game, i));
+    }
+    assert_eq!(game.snapshot().status, GameStatus::Lost);
+}
+
+fn level_of(game: &Game) -> Option<Difficulty> {
+    grade(&Board::from_cells(game.session().puzzle()).unwrap()).difficulty
+}
+
+#[test]
+fn first_launch_is_medium() {
+    let dir = tempfile::tempdir().unwrap();
+    let s = Game::open_seeded(dir.path(), 11).snapshot();
+    assert_eq!(s.difficulty, Difficulty::Medium);
+    assert_eq!(s.last_difficulty, Difficulty::Medium);
+}
+
+#[test]
+fn new_game_at_each_level_after_losing() {
+    for d in [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut game = Game::open_seeded(dir.path(), 12);
+        lose(&mut game);
+        let s = game.new_game(d);
+        assert_eq!(s.status, GameStatus::Playing);
+        assert_eq!(s.difficulty, d);
+        assert_eq!(s.last_difficulty, d);
+        assert_eq!(level_of(&game), Some(d), "{d:?}");
+    }
+}
+
+#[test]
+fn new_game_level_is_ignored_while_playing() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut game = Game::open_seeded(dir.path(), 13);
+    let before = *game.session().puzzle();
+    let s = game.new_game(Difficulty::Hard);
+    assert_eq!(game.session().puzzle(), &before);
+    assert_eq!(s.difficulty, Difficulty::Medium);
+    assert_eq!(s.last_difficulty, Difficulty::Medium);
 }

@@ -73,10 +73,11 @@ impl Game {
         self.snapshot()
     }
 
-    /// Generates a new puzzle (~ms; call off the UI thread). No-op while playing.
-    pub fn new_game(&mut self) -> GameSnapshot {
+    /// Generates a new puzzle at `difficulty` (a few ms; Hard may take up to
+    /// ~300 ms on a slow phone, so call off the UI thread). No-op while playing.
+    pub fn new_game(&mut self, difficulty: Difficulty) -> GameSnapshot {
         if self.session.can(GameAction::NewGame) {
-            let puzzle = generate(Difficulty::Medium, &mut self.rng);
+            let puzzle = generate(difficulty, &mut self.rng);
             if self.session.start_new(puzzle) {
                 self.persist();
             }
