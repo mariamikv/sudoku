@@ -1,0 +1,42 @@
+## 1. Grader (Rust, `sudoku-core/src/grader.rs`)
+- [ ] 1.1 `Difficulty` enum (Easy/Medium/Hard, `Ord`, serde lowercase); `Grade { difficulty: Option<Difficulty>, steps: Vec<Step> }`; candidate-mask grid initialised from `Board`
+- [ ] 1.2 Easy techniques: naked single, hidden single. The "easiest step first" loop. Tests: singles-only reference puzzle → Easy
+- [ ] 1.3 Locked candidates (pointing + claiming). Unit test on a crafted candidate grid for each
+- [ ] 1.4 Naked pair, hidden pair. Unit tests; a reference puzzle → Medium
+- [ ] 1.5 Naked triple, hidden triple. Unit tests
+- [ ] 1.6 X-Wing, Swordfish (rows and columns). Unit tests; X-Wing reference puzzle → Hard
+- [ ] 1.7 XY-Wing. Unit test
+- [ ] 1.8 Unrated detection (a known puzzle needing chains → `None`, no panic). Test that the hidden single comes before an available X-Wing
+- [ ] 1.9 Property test: for any generated puzzle, the grader's final board equals `solve()` whenever the grade is `Some`
+
+## 2. Generator (Rust)
+- [ ] 2.1 `generate(difficulty, rng)` / `generate_seeded`; `Puzzle.difficulty`; per-level clue ranges and retry limits as constants
+- [ ] 2.2 Grade while digging: roll back removals that overshoot or go Unrated; stop on exact grade + range; fallback to closest-below
+- [ ] 2.3 Replace `generate_medium*` call sites (game.rs, session/store tests, benches)
+- [ ] 2.4 Property tests per level (1,000 seeds, `#[ignore]` release): ≥99% exact grade, 100% ≤ target, unique, givens ⊂ solution, clue range. Use the distribution to tune the ranges in `design.md`
+- [ ] 2.5 Benches: `grade`, `generate_{easy,medium,hard}`. Extend the release timing gate to the new CI limits (12/12/75 ms, 0.25 ms grade)
+
+## 3. Session, persistence, game (Rust)
+- [ ] 3.1 `Session` keeps `difficulty` + `last_difficulty`; `start_new` takes the puzzle's level; snapshot fields
+- [ ] 3.2 `Game::new_game(difficulty)`; first launch / corrupt → `last_difficulty` or Medium
+- [ ] 3.3 Save format v2 (`SAVE_VERSION = 2`); v1 → Medium migration; unknown difficulty string → corrupt
+- [ ] 3.4 Tests for every scenario in `specs/game-session` and `specs/game-persistence` of this change (incl. v1 fixture file round-trip)
+
+## 4. FFI
+- [ ] 4.1 UniFFI `Difficulty` enum; `GameController.new_game(difficulty)`; `GameSnapshot.difficulty` / `last_difficulty`
+- [ ] 4.2 Regenerate bindings (`scripts/gen-bindings.sh`), build Android native libs; bindings stay uncommitted
+
+## 5. Android
+- [ ] 5.1 `GameViewModel.newGame(difficulty)`; UI state exposes `difficulty`, `lastDifficulty`, `levelSheetVisible`
+- [ ] 5.2 Header shows level; `LevelSheet` (`ModalBottomSheet`) opened from popup New Game, preselect, Cancel back to popup; string resources
+- [ ] 5.3 ViewModel tests (sheet open/cancel/pick → newGame(level)); Compose UI test: win → New Game → Hard → header "Hard"
+
+## 6. iOS (with `add-mvp-sudoku-game` 7.x)
+- [ ] 6.1 Header level, level sheet from popup New Game, preselect + Cancel; `newGame(difficulty)` via `Task.detached`
+- [ ] 6.2 XCTest for `GameModel` level flow; XCUITest pick Hard
+
+## 7. Verification & release
+- [ ] 7.1 `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo test --release -- --ignored`; `./gradlew testDebugUnitTest`
+- [ ] 7.2 Measure Hard generation p95 on a mid-range device (< 300 ms)
+- [ ] 7.3 Manual QA: update an install that has a v1 save mid-game → game kept as Medium
+- [ ] 7.4 `openspec validate add-difficulty-levels --strict` (after `add-mvp-sudoku-game` is archived); archive after release
