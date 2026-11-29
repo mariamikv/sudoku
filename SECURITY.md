@@ -21,4 +21,4 @@ about:
 
 ## Supported versions
 
-Only the latest commit on `main` is supported.
+Only the latest commit on `develop` (the default branch) is supported.

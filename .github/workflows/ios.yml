@@ -2,7 +2,7 @@ name: iOS
 
 on:
   push:
-    branches: [main, "ios-ci/**"]
+    branches: [develop, "ios-ci/**"]
     paths:
       - "ios/**"
       - "core/**"
