@@ -48,7 +48,7 @@
 - [x] 7.2 `GameModel` wrapping `GameController(applicationSupportDir)`. Uses `ObservableObject`, not `@Observable`, to keep the iOS 16 minimum from `project.md`; intents run on one serial queue; XCTests with a fake engine (CI)
 - [x] 7.3 Views: `HeaderView`, `BoardView`, `NumberPadView`, `RestartButton` (Playing only). Launch UI test checks them on the simulator and saves a screenshot (CI artifact)
 - [x] 7.4 Game-over `.alert` (Restart + New Game) and win `.alert` (New Game), bound to `status`. Game-over popup, Restart and New Game covered by XCUITests (CI); the win popup is exercised in 7.8. App honours `-uiTestingResetSave` so UI tests start from a fresh save
-- [ ] 7.5 Wrong-entry feedback: red digit fade, red mistakes counter, `UINotificationFeedbackGenerator(.error)`, `.heavy` impact on 3rd mistake
+- [x] 7.5 Wrong-entry feedback: red digit fade, red mistakes counter, `UINotificationFeedbackGenerator(.error)`, `.heavy` impact on 3rd mistake. When to fire (once per `errorSeq`, stronger on the 3rd) is unit-tested in `ErrorFeedback`; the UI test checks the counter and the empty cell. Haptics and the 800 ms flash still need a check on a real iPhone
 - [ ] 7.6 `newGame` via `Task.detached` with progress overlay
 - [ ] 7.7 VoiceOver labels, dark mode, iPhone SE layout check
 - [ ] 7.8 Tests: XCTest for `GameModel`; XCUITest for Restart mid-game, Lost/Won popups, relaunch restore

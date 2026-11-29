@@ -22,6 +22,30 @@ private struct GameScreen: View {
     /// Set when a popup button is tapped, so the popup stays closed until the
     /// core's next snapshot arrives (SwiftUI closes alerts before that).
     @State private var answered = false
+    /// Last `errorSeq` given feedback; starts at the opened game's value so a
+    /// restored game does not replay old feedback.
+    @State private var handledSeq: UInt32
+    /// The wrong digit shown in red for ~800 ms.
+    @State private var flash: WrongEntry?
+
+    init(snapshot: GameSnapshot, model: GameModel) {
+        self.snapshot = snapshot
+        _model = ObservedObject(wrappedValue: model)
+        _handledSeq = State(initialValue: snapshot.errorSeq)
+    }
+
+    private func showErrorFeedback() {
+        let feedback = ErrorFeedback.react(to: snapshot, handledSeq: handledSeq)
+        handledSeq = snapshot.errorSeq
+        guard let entry = feedback.entry else { return }
+        feedback.play()
+        withAnimation(.easeIn(duration: 0.1)) { flash = entry }
+        let seq = snapshot.errorSeq
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            guard handledSeq == seq else { return }
+            withAnimation(.easeOut(duration: 0.25)) { flash = nil }
+        }
+    }
 
     private var playing: Bool { snapshot.status == .playing }
     private var inputEnabled: Bool { playing && !model.generating }
@@ -55,6 +79,7 @@ private struct GameScreen: View {
                 Text("Nice work. Ready for another one?")
             }
             .onReceive(model.$snapshot) { _ in answered = false }
+            .onChange(of: snapshot.errorSeq) { _ in showErrorFeedback() }
     }
 
     private var layout: some View {
@@ -64,7 +89,7 @@ private struct GameScreen: View {
                 HStack(spacing: 24) {
                     board.frame(maxHeight: .infinity)
                     VStack(spacing: 16) {
-                        HeaderView(snapshot: snapshot)
+                        HeaderView(snapshot: snapshot, mistakeFlash: flash != nil)
                         pad
                         restart
                     }
@@ -75,7 +100,7 @@ private struct GameScreen: View {
             } else {
                 ScrollView {
                     VStack(spacing: 16) {
-                        HeaderView(snapshot: snapshot)
+                        HeaderView(snapshot: snapshot, mistakeFlash: flash != nil)
                         board
                         pad
                         restart
@@ -90,7 +115,7 @@ private struct GameScreen: View {
     }
 
     private var board: some View {
-        BoardView(snapshot: snapshot, flash: nil, enabled: inputEnabled, onSelect: model.select)
+        BoardView(snapshot: snapshot, flash: flash, enabled: inputEnabled, onSelect: model.select)
     }
 
     private var pad: some View {
@@ -109,6 +134,7 @@ private struct GameScreen: View {
 
 struct HeaderView: View {
     let snapshot: GameSnapshot
+    var mistakeFlash = false
 
     var body: some View {
         HStack(alignment: .lastTextBaseline) {
@@ -122,7 +148,8 @@ struct HeaderView: View {
             Spacer()
             Text("Mistakes: \(snapshot.mistakes)/\(snapshot.maxMistakes)")
                 .font(.headline)
-                .foregroundColor(.secondary)
+                .fontWeight(mistakeFlash ? .bold : .regular)
+                .foregroundColor(mistakeFlash ? .red : .secondary)
                 .accessibilityIdentifier("mistakes")
         }
     }
