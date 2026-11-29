@@ -7,10 +7,9 @@ final class LaunchTests: XCTestCase {
     }
 
     func testGameScreenShowsHeaderBoardPadAndRestart() {
-        let app = XCUIApplication()
-        app.launch()
+        let app = XCUIApplication.launchFresh()
 
-        XCTAssertTrue(app.buttons["cell_0"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.cell(0).exists)
         XCTAssertTrue(app.buttons["cell_80"].exists)
         for d in 1...9 {
             XCTAssertTrue(app.buttons["digit_\(d)"].exists, "digit_\(d)")

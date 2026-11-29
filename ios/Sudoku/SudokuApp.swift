@@ -3,7 +3,12 @@ import SwiftUI
 @main
 struct SudokuApp: App {
     @StateObject private var model = GameModel(makeEngine: {
-        GameController(storageDir: GameStorage.directory().path)
+        let dir = GameStorage.directory()
+        if ProcessInfo.processInfo.arguments.contains("-uiTestingResetSave") {
+            // UI tests start every launch from a fresh save file.
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent("game.json"))
+        }
+        return GameController(storageDir: dir.path)
     })
 
     var body: some Scene {

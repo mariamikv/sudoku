@@ -47,7 +47,7 @@
 - [x] 7.1 Xcode project, link XCFramework + generated Swift bindings. The project is generated from `ios/project.yml` (XcodeGen); `.github/workflows/ios.yml` builds the XCFramework and runs the tests on an iOS simulator (macOS runner)
 - [x] 7.2 `GameModel` wrapping `GameController(applicationSupportDir)`. Uses `ObservableObject`, not `@Observable`, to keep the iOS 16 minimum from `project.md`; intents run on one serial queue; XCTests with a fake engine (CI)
 - [x] 7.3 Views: `HeaderView`, `BoardView`, `NumberPadView`, `RestartButton` (Playing only). Launch UI test checks them on the simulator and saves a screenshot (CI artifact)
-- [ ] 7.4 Game-over `.alert` (Restart + New Game) and win `.alert` (New Game), bound to `status`
+- [x] 7.4 Game-over `.alert` (Restart + New Game) and win `.alert` (New Game), bound to `status`. Game-over popup, Restart and New Game covered by XCUITests (CI); the win popup is exercised in 7.8. App honours `-uiTestingResetSave` so UI tests start from a fresh save
 - [ ] 7.5 Wrong-entry feedback: red digit fade, red mistakes counter, `UINotificationFeedbackGenerator(.error)`, `.heavy` impact on 3rd mistake
 - [ ] 7.6 `newGame` via `Task.detached` with progress overlay
 - [ ] 7.7 VoiceOver labels, dark mode, iPhone SE layout check

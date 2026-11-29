@@ -19,10 +19,45 @@ private struct GameScreen: View {
     let snapshot: GameSnapshot
     @ObservedObject var model: GameModel
 
+    /// Set when a popup button is tapped, so the popup stays closed until the
+    /// core's next snapshot arrives (SwiftUI closes alerts before that).
+    @State private var answered = false
+
     private var playing: Bool { snapshot.status == .playing }
     private var inputEnabled: Bool { playing && !model.generating }
 
+    private func popup(_ status: GameStatus) -> Binding<Bool> {
+        Binding(
+            get: { snapshot.status == status && !model.generating && !answered },
+            set: { _ in }
+        )
+    }
+
+    private func answer(_ action: @escaping () -> Void) -> () -> Void {
+        { answered = true; action() }
+    }
+
     var body: some View {
+        layout
+            .alert("Game over", isPresented: popup(.lost)) {
+                Button("Restart", action: answer(model.restart))
+                    .accessibilityIdentifier("dialog_restart")
+                Button("New Game", action: answer(model.newGame))
+                    .accessibilityIdentifier("dialog_new_game")
+            } message: {
+                let n = Int(snapshot.maxMistakes)
+                Text(n == 1 ? "You made 1 mistake." : "You made \(n) mistakes.")
+            }
+            .alert("Puzzle solved!", isPresented: popup(.won)) {
+                Button("New Game", action: answer(model.newGame))
+                    .accessibilityIdentifier("dialog_new_game")
+            } message: {
+                Text("Nice work. Ready for another one?")
+            }
+            .onReceive(model.$snapshot) { _ in answered = false }
+    }
+
+    private var layout: some View {
         GeometryReader { geo in
             if geo.size.width > geo.size.height {
                 // Landscape: the board on the left, the controls on the right.

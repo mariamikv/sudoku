@@ -1,0 +1,56 @@
+import XCTest
+
+/// Shared steps for the UI tests. They drive the real app through its
+/// accessibility identifiers (same names as the Android tests).
+extension XCUIApplication {
+    static let timeout: TimeInterval = 20
+
+    func cell(_ i: Int) -> XCUIElement { buttons["cell_\(i)"] }
+    func digit(_ d: Int) -> XCUIElement { buttons["digit_\(d)"] }
+
+    var mistakesText: String { staticTexts["mistakes"].label }
+    var mistakes: Int { Int(mistakesText.filter(\.isNumber).prefix(1)) ?? 0 }
+
+    func isEmpty(_ i: Int) -> Bool { cell(i).label.hasSuffix("empty") }
+
+    /// Launches on a fresh save file, so every test starts a new Medium game.
+    static func launchFresh() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTestingResetSave"]
+        app.launch()
+        XCTAssertTrue(app.cell(0).waitForExistence(timeout: timeout))
+        return app
+    }
+
+    /// Tries digits on empty cells until three wrong entries have been made.
+    func makeThreeMistakes() {
+        while mistakes < 3 {
+            guard let i = (0..<81).first(where: isEmpty) else { XCTFail("no empty cell"); return }
+            cell(i).tap()
+            for d in 1...9 where digit(d).isEnabled {
+                let before = mistakes
+                digit(d).tap()
+                waitUntil { self.mistakes != before || !self.isEmpty(i) }
+                if mistakes >= 3 || !isEmpty(i) { break }
+            }
+        }
+        XCTAssertTrue(alerts["Game over"].waitForExistence(timeout: Self.timeout))
+    }
+
+    func waitUntil(_ condition: @escaping () -> Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(Self.timeout)
+        while !condition() {
+            if Date() > deadline { XCTFail("timed out", file: file, line: line); return }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+    }
+}
+
+extension XCTestCase {
+    func screenshot(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}
