@@ -148,7 +148,7 @@ type TechniqueFn = fn(&CandidateGrid) -> Option<Step>;
 
 /// Techniques from easiest to hardest. The grader always uses the first one
 /// that applies.
-const TECHNIQUES: &[TechniqueFn] = &[naked_single, hidden_single];
+const TECHNIQUES: &[TechniqueFn] = &[naked_single, hidden_single, pointing, claiming];
 
 /// Grades a puzzle by the hardest technique tier needed to solve it.
 ///
@@ -243,6 +243,100 @@ fn hidden_single(grid: &CandidateGrid) -> Option<Step> {
         }
     }
     None
+}
+
+/// Pointing: inside a box, all candidates for a digit lie in one row or
+/// column. The digit can be removed from the rest of that row or column.
+fn pointing(grid: &CandidateGrid) -> Option<Step> {
+    for (b, unit) in UNITS[18..].iter().enumerate() {
+        for d in 1..=9u8 {
+            let Some((first, mut rest)) = split_homes(grid, unit, d) else {
+                continue;
+            };
+            let line = if rest.all(|i| row_of(i) == row_of(first)) {
+                &UNITS[row_of(first)]
+            } else if homes(grid, unit, d).all(|i| col_of(i) == col_of(first)) {
+                &UNITS[9 + col_of(first)]
+            } else {
+                continue;
+            };
+            let step = eliminate_outside(grid, line, d, Technique::Pointing, |i| box_of(i) == b);
+            if step.is_some() {
+                return step;
+            }
+        }
+    }
+    None
+}
+
+/// Claiming (box/line reduction): inside a row or column, all candidates for
+/// a digit lie in one box. The digit can be removed from the rest of that box.
+fn claiming(grid: &CandidateGrid) -> Option<Step> {
+    for (n, unit) in UNITS[..18].iter().enumerate() {
+        let on_line = |i: usize| {
+            if n < 9 {
+                row_of(i) == n
+            } else {
+                col_of(i) == n - 9
+            }
+        };
+        for d in 1..=9u8 {
+            let Some((first, mut rest)) = split_homes(grid, unit, d) else {
+                continue;
+            };
+            if !rest.all(|i| box_of(i) == box_of(first)) {
+                continue;
+            }
+            let bx = &UNITS[18 + box_of(first)];
+            let step = eliminate_outside(grid, bx, d, Technique::Claiming, on_line);
+            if step.is_some() {
+                return step;
+            }
+        }
+    }
+    None
+}
+
+/// Cells of `unit` where digit `d` is still a candidate.
+fn homes<'a>(
+    grid: &'a CandidateGrid,
+    unit: &'a [u8; 9],
+    d: u8,
+) -> impl Iterator<Item = usize> + 'a {
+    unit.iter()
+        .map(|&i| usize::from(i))
+        .filter(move |&i| grid.candidates(i) & (1 << d) != 0)
+}
+
+/// The first home of `d` in `unit` and an iterator over the others, or `None`
+/// if `d` has no home there.
+fn split_homes<'a>(
+    grid: &'a CandidateGrid,
+    unit: &'a [u8; 9],
+    d: u8,
+) -> Option<(usize, impl Iterator<Item = usize> + 'a)> {
+    let mut it = homes(grid, unit, d);
+    it.next().map(|first| (first, it))
+}
+
+/// A step removing `d` from every cell of `unit` that is not `keep` and still
+/// has `d` as a candidate. `None` if there is nothing to remove.
+fn eliminate_outside(
+    grid: &CandidateGrid,
+    unit: &[u8; 9],
+    d: u8,
+    technique: Technique,
+    keep: impl Fn(usize) -> bool,
+) -> Option<Step> {
+    let eliminations: Vec<(u8, u8)> = homes(grid, unit, d)
+        .filter(|&i| !keep(i))
+        .map(|i| (i as u8, d))
+        .collect();
+    (!eliminations.is_empty()).then_some(Step {
+        technique,
+        placements: Vec::new(),
+        eliminations,
+    })
 }
 
 #[cfg(test)]
@@ -419,5 +513,84 @@ mod tests {
         cells[9 * 4 + 8] = 9;
         let board = Board::from_cells(&cells).unwrap();
         assert_eq!(grade(&board).difficulty, None);
+    }
+
+    // ---- Task 1.3: locked candidates ----
+
+    /// An empty-board grid with digit `d` removed from `cells`.
+    fn grid_without(d: u8, cells: &[usize]) -> CandidateGrid {
+        let mut grid = CandidateGrid::new(&Board::empty());
+        for &i in cells {
+            grid.eliminate(i, d);
+        }
+        grid
+    }
+
+    fn elims(d: u8, cells: &[usize]) -> Vec<(u8, u8)> {
+        cells.iter().map(|&i| (i as u8, d)).collect()
+    }
+
+    #[test]
+    fn pointing_along_a_row() {
+        // In box 0, 5 is only possible in row 0 (cells 0, 1, 2), so 5 leaves
+        // the rest of row 0.
+        let grid = grid_without(5, &[9, 10, 11, 18, 19, 20]);
+        let step = pointing(&grid).expect("pointing in box 0");
+        assert_eq!(step.technique, Technique::Pointing);
+        assert!(step.placements.is_empty());
+        assert_eq!(step.eliminations, elims(5, &[3, 4, 5, 6, 7, 8]));
+    }
+
+    #[test]
+    fn pointing_along_a_column() {
+        // In box 0, 7 is only possible in column 0 (cells 0, 9, 18), so 7
+        // leaves the rest of column 0.
+        let grid = grid_without(7, &[1, 2, 10, 11, 19, 20]);
+        let step = pointing(&grid).expect("pointing in box 0");
+        assert_eq!(step.eliminations, elims(7, &[27, 36, 45, 54, 63, 72]));
+    }
+
+    #[test]
+    fn claiming_from_a_row() {
+        // In row 0, 5 is only possible in box 0 (cells 0, 1, 2), so 5 leaves
+        // the rest of box 0. No box is restricted to one line, so this is
+        // not pointing.
+        let grid = grid_without(5, &[3, 4, 5, 6, 7, 8]);
+        assert!(pointing(&grid).is_none());
+        let step = claiming(&grid).expect("claiming in row 0");
+        assert_eq!(step.technique, Technique::Claiming);
+        assert!(step.placements.is_empty());
+        assert_eq!(step.eliminations, elims(5, &[9, 10, 11, 18, 19, 20]));
+    }
+
+    #[test]
+    fn claiming_from_a_column() {
+        // In column 8, 3 is only possible in box 8 (cells 62, 71, 80).
+        let grid = grid_without(3, &[8, 17, 26, 35, 44, 53]);
+        let step = claiming(&grid).expect("claiming in column 8");
+        assert_eq!(step.eliminations, elims(3, &[60, 61, 69, 70, 78, 79]));
+    }
+
+    #[test]
+    fn locked_candidates_need_something_to_remove() {
+        let empty = CandidateGrid::new(&Board::empty());
+        assert!(pointing(&empty).is_none());
+        assert!(claiming(&empty).is_none());
+
+        // Once the pointing step is applied, there is nothing left to remove.
+        let mut grid = grid_without(5, &[9, 10, 11, 18, 19, 20]);
+        let step = pointing(&grid).unwrap();
+        grid.apply(&step);
+        assert!(pointing(&grid).is_none());
+    }
+
+    #[test]
+    fn locked_candidates_come_after_singles() {
+        let order: Vec<TechniqueFn> = vec![naked_single, hidden_single, pointing, claiming];
+        assert_eq!(TECHNIQUES.len(), order.len());
+        // Compare addresses (`std::ptr::fn_addr_eq` needs Rust 1.85; MSRV is 1.75).
+        for (a, b) in TECHNIQUES.iter().zip(&order) {
+            assert_eq!(*a as usize, *b as usize);
+        }
     }
 }
