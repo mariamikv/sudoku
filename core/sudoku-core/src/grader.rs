@@ -180,7 +180,7 @@ pub fn grade(board: &Board) -> Grade {
         if grid.is_broken() {
             break;
         }
-        let Some(step) = TECHNIQUES.iter().find_map(|technique| technique(&grid)) else {
+        let Some(step) = next_step(&grid) else {
             break;
         };
         hardest = hardest.max(step.technique.tier());
@@ -191,6 +191,12 @@ pub fn grade(board: &Board) -> Grade {
         difficulty: None,
         steps,
     }
+}
+
+/// The step the easiest applicable technique would take, or `None` if no
+/// technique applies (the grader is stuck).
+fn next_step(grid: &CandidateGrid) -> Option<Step> {
+    TECHNIQUES.iter().find_map(|technique| technique(grid))
 }
 
 impl CandidateGrid {
@@ -1207,5 +1213,49 @@ mod tests {
         let mut grid = grid_with_each(&[(0, &[1, 2]), (4, &[1, 3]), (36, &[2, 3])]);
         grid.apply(&xy_wing(&grid).unwrap());
         assert!(xy_wing(&grid).is_none());
+    }
+
+    // ---- Task 1.8: Unrated detection and step order ----
+
+    /// A widely published "hardest" puzzle (Arto Inkala, 2012). It has a
+    /// unique solution but needs chains or guessing, beyond the Hard tier.
+    const BEYOND_HARD_PUZZLE: &str =
+        "8..........36......7..9.2...5...7.......457.....1...3...1....68..85...1..9....4..";
+
+    #[test]
+    fn puzzle_needing_chains_is_unrated() {
+        let board = Board::parse(BEYOND_HARD_PUZZLE).unwrap();
+        assert!(crate::solver::has_unique_solution(&board));
+        let g = grade(&board);
+        assert_eq!(g.difficulty, None);
+        // Every step the grader did take is still correct.
+        let solution = crate::solver::solve(&board).unwrap();
+        for s in &g.steps {
+            for &(i, d) in &s.placements {
+                assert_eq!(solution.get(usize::from(i)), d);
+            }
+            for &(i, d) in &s.eliminations {
+                assert_ne!(solution.get(usize::from(i)), d);
+            }
+        }
+    }
+
+    #[test]
+    fn easiest_step_wins_when_several_apply() {
+        // An X-Wing on digit 4 (rows 0 and 4, columns 1 and 7) plus a hidden
+        // single: in row 2, digit 5 fits only in cell 18.
+        let mut grid = fish_grid(4, true, &[(0, &[1, 7]), (4, &[1, 7])]);
+        for i in 19..27 {
+            grid.eliminate(i, 5);
+        }
+        assert!(x_wing(&grid).is_some());
+        let step = next_step(&grid).expect("a step applies");
+        assert_eq!(step.technique, Technique::HiddenSingle);
+        assert_eq!(step.placements, vec![(18, 5)]);
+    }
+
+    #[test]
+    fn next_step_is_none_when_stuck() {
+        assert!(next_step(&CandidateGrid::new(&Board::empty())).is_none());
     }
 }
