@@ -1,6 +1,6 @@
 ## 1. Grader (Rust, `sudoku-core/src/grader.rs`)
 - [x] 1.1 `Difficulty` enum (Easy/Medium/Hard, `Ord`, serde lowercase); `Grade { difficulty: Option<Difficulty>, steps: Vec<Step> }`; candidate-mask grid initialised from `Board`
-- [ ] 1.2 Easy techniques: naked single, hidden single. The "easiest step first" loop. Tests: singles-only reference puzzle → Easy
+- [x] 1.2 Easy techniques: naked single, hidden single. The "easiest step first" loop. Tests: singles-only reference puzzle → Easy
 - [ ] 1.3 Locked candidates (pointing + claiming). Unit test on a crafted candidate grid for each
 - [ ] 1.4 Naked pair, hidden pair. Unit tests; a reference puzzle → Medium
 - [ ] 1.5 Naked triple, hidden triple. Unit tests
