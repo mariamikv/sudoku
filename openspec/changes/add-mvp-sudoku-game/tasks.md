@@ -44,7 +44,7 @@
 - [x] 6.8 Tests: 6 ViewModel unit tests; Compose UI test on emulator (Lost popup, popup after recreation, Restart, New Game). Won popup, kill-and-relaunch restore and 360 dp checked manually on the Pixel_10 emulator
 
 ## 7. iOS (SwiftUI)
-- [ ] 7.1 Xcode project, link XCFramework + generated Swift bindings
+- [x] 7.1 Xcode project, link XCFramework + generated Swift bindings. The project is generated from `ios/project.yml` (XcodeGen); `.github/workflows/ios.yml` builds the XCFramework and runs the tests on an iOS simulator (macOS runner)
 - [ ] 7.2 `GameModel` (@Observable) wrapping `GameController(applicationSupportDir)`
 - [ ] 7.3 Views: `HeaderView`, `BoardView`, `NumberPadView`, `RestartButton` (Playing only)
 - [ ] 7.4 Game-over `.alert` (Restart + New Game) and win `.alert` (New Game), bound to `status`

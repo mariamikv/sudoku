@@ -1,0 +1,93 @@
+name: iOS
+
+on:
+  push:
+    branches: [main, "ios-ci/**"]
+    paths:
+      - "ios/**"
+      - "core/**"
+      - "scripts/build-ios.sh"
+      - "scripts/gen-bindings.sh"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - "core/**"
+      - "scripts/build-ios.sh"
+      - "scripts/gen-bindings.sh"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: build and test on the iOS simulator
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Tool versions
+        run: |
+          xcodebuild -version
+          rustc --version
+
+      - name: Build XCFramework and Swift bindings
+        run: scripts/build-ios.sh
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | test("iOS")) | .value[]
+             | select(.name | startswith("iPhone"))] | last | .udid')
+          echo "Using simulator $udid"
+          xcrun simctl list devices available | grep "$udid"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: |
+          set -o pipefail
+          mkdir -p ios/build
+          xcodebuild test \
+            -project ios/Sudoku.xcodeproj \
+            -scheme Sudoku \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath ios/build/TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee ios/build/xcodebuild.log | grep -E "error:|warning: .*\.swift|Test Case|Executed|\*\* TEST" || true
+          grep -q "\*\* TEST SUCCEEDED \*\*" ios/build/xcodebuild.log
+
+      - name: Export test screenshots
+        if: always()
+        run: |
+          mkdir -p ios/build/attachments
+          if [ -d ios/build/TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments \
+              --path ios/build/TestResults.xcresult \
+              --output-path ios/build/attachments || true
+          fi
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: |
+            ios/build/xcodebuild.log
+            ios/build/attachments
+          retention-days: 14

@@ -22,6 +22,8 @@ xcuserdata/
 # The XCFramework and Swift bindings are built by scripts/build-ios.sh
 /ios/*.xcframework/
 /ios/Generated/
+# Generated from ios/project.yml by XcodeGen
+/ios/Sudoku.xcodeproj/
 
 # OS / editors
 .DS_Store
