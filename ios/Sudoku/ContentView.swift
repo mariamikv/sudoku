@@ -63,6 +63,9 @@ private struct GameScreen: View {
 
     var body: some View {
         layout
+            .overlay {
+                if model.generating { GeneratingOverlay() }
+            }
             .alert("Game over", isPresented: popup(.lost)) {
                 Button("Restart", action: answer(model.restart))
                     .accessibilityIdentifier("dialog_restart")
@@ -152,5 +155,22 @@ struct HeaderView: View {
                 .foregroundColor(mistakeFlash ? .red : .secondary)
                 .accessibilityIdentifier("mistakes")
         }
+    }
+}
+
+/// Shown over the board while a new puzzle is generated.
+private struct GeneratingOverlay: View {
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.32).ignoresSafeArea()
+            VStack(spacing: 12) {
+                ProgressView()
+                Text("Creating a new puzzle…")
+            }
+            .padding(24)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Color(.systemBackground)))
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("generating")
     }
 }

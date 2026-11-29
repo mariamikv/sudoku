@@ -52,6 +52,16 @@ final class GameModelTests: XCTestCase {
         XCTAssertEqual(engine.calls.filter { $0.hasPrefix("newGame") }, ["newGame(medium)"])
     }
 
+    func testNewGameRunsOffTheMainThread() async {
+        let engine = FakeEngine(next: snap(status: .won))
+        let model = GameModel(makeEngine: { engine })
+        await model.settle()
+        model.newGame()
+        await model.settle()
+        XCTAssertEqual(engine.mainThreadCalls, [], "engine calls must not block the UI thread")
+        XCTAssertTrue(engine.calls.contains("newGame(medium)"))
+    }
+
     func testLatestSnapshotWins() async {
         let engine = FakeEngine()
         let model = GameModel(makeEngine: { engine })
@@ -101,6 +111,7 @@ func snap(
 final class FakeEngine: GameControllerProtocol, @unchecked Sendable {
     private let lock = NSLock()
     private var _calls: [String] = []
+    private var _mainThreadCalls: [String] = []
     private var _next: GameSnapshot
 
     init(next: GameSnapshot = snap()) {
@@ -108,6 +119,8 @@ final class FakeEngine: GameControllerProtocol, @unchecked Sendable {
     }
 
     var calls: [String] { lock.withLock { _calls } }
+    /// Calls that arrived on the main thread (should be none).
+    var mainThreadCalls: [String] { lock.withLock { _mainThreadCalls } }
     var next: GameSnapshot {
         get { lock.withLock { _next } }
         set { lock.withLock { _next = newValue } }
@@ -116,6 +129,7 @@ final class FakeEngine: GameControllerProtocol, @unchecked Sendable {
     private func record(_ call: String) -> GameSnapshot {
         lock.withLock {
             _calls.append(call)
+            if Thread.isMainThread { _mainThreadCalls.append(call) }
             return _next
         }
     }
