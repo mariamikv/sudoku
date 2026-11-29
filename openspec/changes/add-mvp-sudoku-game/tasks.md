@@ -51,7 +51,7 @@
 - [x] 7.5 Wrong-entry feedback: red digit fade, red mistakes counter, `UINotificationFeedbackGenerator(.error)`, `.heavy` impact on 3rd mistake. When to fire (once per `errorSeq`, stronger on the 3rd) is unit-tested in `ErrorFeedback`; the UI test checks the counter and the empty cell. Haptics and the 800 ms flash still need a check on a real iPhone
 - [x] 7.6 `newGame` off the main thread with progress overlay. Uses `GameModel`'s serial background queue (same effect as `Task.detached`); a unit test checks no engine call runs on the main thread
 - [x] 7.7 VoiceOver labels, dark mode, iPhone SE layout check. UI tests check the spoken labels; CI creates an iPhone SE (3rd gen) simulator in dark appearance and checks that the whole game fits in portrait and landscape (screenshots in the CI artifact; landscape screenshots come out distorted on the simulator, so landscape is checked by hit-testing only)
-- [ ] 7.8 Tests: XCTest for `GameModel`; XCUITest for Restart mid-game, Lost/Won popups, relaunch restore
+- [x] 7.8 Tests: XCTest for `GameModel`; XCUITest for Restart mid-game, Lost/Won popups, relaunch restore. All pass on the iOS simulator in CI (the win test solves the board through the UI)
 
 ## 8. Verification & release
 - [ ] 8.1 Manual QA on a real device per platform: kill app mid-game → progress restored
