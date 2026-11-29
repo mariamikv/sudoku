@@ -8,7 +8,7 @@
 //!
 //! Spec: `openspec/changes/add-difficulty-levels/` (Technique Grader).
 
-use crate::board::{box_of, col_of, row_of, Board, CELLS};
+use crate::board::{box_of, col_of, row_of, Board, ALL_DIGITS, CELLS};
 use serde::{Deserialize, Serialize};
 
 /// Player-facing difficulty level. Each level matches one technique tier.
@@ -73,15 +73,12 @@ pub struct Grade {
 /// Masks start as the board's candidates. Placements remove the digit from
 /// every peer. Eliminations by techniques such as pairs are kept here; they
 /// cannot be derived from the board.
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct CandidateGrid {
     board: Board,
     masks: [u16; CELLS],
 }
 
-// TODO(task 1.2): remove once grade() uses the grid outside tests.
-#[cfg_attr(not(test), allow(dead_code))]
 impl CandidateGrid {
     pub(crate) fn new(board: &Board) -> Self {
         Self {
@@ -90,6 +87,7 @@ impl CandidateGrid {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn board(&self) -> &Board {
         &self.board
     }
@@ -123,6 +121,128 @@ impl CandidateGrid {
     pub(crate) fn is_solved(&self) -> bool {
         self.board.is_full()
     }
+}
+
+/// The 27 units: rows 0..9, columns 9..18, boxes 18..27. Each lists its 9 cells.
+const UNITS: [[u8; 9]; 27] = build_units();
+
+const fn build_units() -> [[u8; 9]; 27] {
+    let mut units = [[0u8; 9]; 27];
+    let mut n = 0;
+    while n < 9 {
+        let mut k = 0;
+        while k < 9 {
+            units[n][k] = (n * 9 + k) as u8; // row n
+            units[9 + n][k] = (k * 9 + n) as u8; // column n
+            let (r0, c0) = ((n / 3) * 3, (n % 3) * 3);
+            units[18 + n][k] = ((r0 + k / 3) * 9 + c0 + k % 3) as u8; // box n
+            k += 1;
+        }
+        n += 1;
+    }
+    units
+}
+
+/// A technique looks at the grid and returns the step it would take, if any.
+type TechniqueFn = fn(&CandidateGrid) -> Option<Step>;
+
+/// Techniques from easiest to hardest. The grader always uses the first one
+/// that applies.
+const TECHNIQUES: &[TechniqueFn] = &[naked_single, hidden_single];
+
+/// Grades a puzzle by the hardest technique tier needed to solve it.
+///
+/// The grader never guesses. It assumes the puzzle has a unique solution (the
+/// generator checks this first); a board it cannot finish is Unrated.
+pub fn grade(board: &Board) -> Grade {
+    let mut grid = CandidateGrid::new(board);
+    let mut steps = Vec::new();
+    let mut hardest = Difficulty::Easy;
+    loop {
+        if grid.is_solved() {
+            return Grade {
+                difficulty: Some(hardest),
+                steps,
+            };
+        }
+        if grid.is_broken() {
+            break;
+        }
+        let Some(step) = TECHNIQUES.iter().find_map(|technique| technique(&grid)) else {
+            break;
+        };
+        hardest = hardest.max(step.technique.tier());
+        grid.apply(&step);
+        steps.push(step);
+    }
+    Grade {
+        difficulty: None,
+        steps,
+    }
+}
+
+impl CandidateGrid {
+    /// Applies a step's placements and eliminations.
+    fn apply(&mut self, step: &Step) {
+        let before = *self;
+        for &(i, d) in &step.placements {
+            self.place(usize::from(i), d);
+        }
+        for &(i, d) in &step.eliminations {
+            self.eliminate(usize::from(i), d);
+        }
+        debug_assert_ne!(before, *self, "step made no progress: {step:?}");
+    }
+
+    /// Whether some empty cell has no candidates, or some unit has a missing
+    /// digit that fits nowhere. Such a board cannot be solved.
+    fn is_broken(&self) -> bool {
+        if (0..CELLS).any(|i| self.board.get(i) == 0 && self.masks[i] == 0) {
+            return true;
+        }
+        UNITS.iter().any(|unit| {
+            let mut placed = 0u16;
+            let mut possible = 0u16;
+            for &i in unit {
+                let i = usize::from(i);
+                placed |= 1 << self.board.get(i);
+                possible |= self.masks[i];
+            }
+            (placed | possible) & ALL_DIGITS != ALL_DIGITS
+        })
+    }
+}
+
+/// A cell with exactly one candidate: place it.
+fn naked_single(grid: &CandidateGrid) -> Option<Step> {
+    (0..CELLS).find_map(|i| {
+        let mask = grid.candidates(i);
+        (mask.count_ones() == 1).then(|| Step {
+            technique: Technique::NakedSingle,
+            placements: vec![(i as u8, mask.trailing_zeros() as u8)],
+            eliminations: Vec::new(),
+        })
+    })
+}
+
+/// A digit that fits in only one cell of a row, column or box: place it.
+fn hidden_single(grid: &CandidateGrid) -> Option<Step> {
+    for unit in &UNITS {
+        for d in 1..=9u8 {
+            let bit = 1u16 << d;
+            let mut homes = unit
+                .iter()
+                .filter(|&&i| grid.candidates(usize::from(i)) & bit != 0);
+            if let (Some(&i), None) = (homes.next(), homes.next()) {
+                return Some(Step {
+                    technique: Technique::HiddenSingle,
+                    placements: vec![(i, d)],
+                    eliminations: Vec::new(),
+                });
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -214,5 +334,90 @@ mod tests {
         assert!(!CandidateGrid::new(&board).is_solved());
         let solved = crate::solver::solve(&board).unwrap();
         assert!(CandidateGrid::new(&solved).is_solved());
+    }
+
+    // ---- Task 1.2: singles and the grade loop ----
+
+    #[test]
+    fn naked_single_places_the_only_candidate() {
+        let mut grid = CandidateGrid::new(&Board::empty());
+        for d in 2..=9 {
+            grid.eliminate(40, d);
+        }
+        let step = naked_single(&grid).expect("naked single at cell 40");
+        assert_eq!(step.technique, Technique::NakedSingle);
+        assert_eq!(step.placements, vec![(40, 1)]);
+        assert!(step.eliminations.is_empty());
+    }
+
+    #[test]
+    fn hidden_single_finds_digit_with_one_home_in_a_unit() {
+        // Remove 5 from every cell of row 0 except cell 0. Cell 0 still has
+        // nine candidates, so this is not a naked single.
+        let mut grid = CandidateGrid::new(&Board::empty());
+        for i in 1..9 {
+            grid.eliminate(i, 5);
+        }
+        assert!(naked_single(&grid).is_none());
+        let step = hidden_single(&grid).expect("hidden single at cell 0");
+        assert_eq!(step.technique, Technique::HiddenSingle);
+        assert_eq!(step.placements, vec![(0, 5)]);
+    }
+
+    #[test]
+    fn no_singles_on_empty_board() {
+        let grid = CandidateGrid::new(&Board::empty());
+        assert!(naked_single(&grid).is_none());
+        assert!(hidden_single(&grid).is_none());
+    }
+
+    #[test]
+    fn singles_only_puzzle_grades_easy_and_matches_solver() {
+        let board = Board::parse(PUZZLE).unwrap();
+        let g = grade(&board);
+        assert_eq!(g.difficulty, Some(Difficulty::Easy));
+        assert!(g
+            .steps
+            .iter()
+            .all(|s| s.technique.tier() == Difficulty::Easy));
+        // Replaying the steps fills exactly the empty cells with the solution.
+        let solution = crate::solver::solve(&board).unwrap();
+        let mut replay = board;
+        for s in &g.steps {
+            for &(i, d) in &s.placements {
+                assert_eq!(solution.get(usize::from(i)), d, "cell {i}");
+                replay.place(usize::from(i), d);
+            }
+        }
+        assert_eq!(replay, solution);
+    }
+
+    #[test]
+    fn solved_board_grades_easy_with_no_steps() {
+        let solved = crate::solver::solve(&Board::parse(PUZZLE).unwrap()).unwrap();
+        let g = grade(&solved);
+        assert_eq!(g.difficulty, Some(Difficulty::Easy));
+        assert!(g.steps.is_empty());
+    }
+
+    #[test]
+    fn stuck_board_is_unrated() {
+        // An empty board has many solutions and no forced moves.
+        let g = grade(&Board::empty());
+        assert_eq!(g.difficulty, None);
+        assert!(g.steps.is_empty());
+    }
+
+    #[test]
+    fn contradictory_board_is_unrated_without_panicking() {
+        // Row 0 holds 1..=8 and column 8 holds 9 lower down, so cell 8 has
+        // no candidates.
+        let mut cells = [0u8; CELLS];
+        for (c, cell) in cells.iter_mut().take(8).enumerate() {
+            *cell = c as u8 + 1;
+        }
+        cells[9 * 4 + 8] = 9;
+        let board = Board::from_cells(&cells).unwrap();
+        assert_eq!(grade(&board).difficulty, None);
     }
 }
