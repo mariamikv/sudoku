@@ -201,10 +201,11 @@ fn string_to_digits(s: &str, field: &str) -> Result<[u8; CELLS], StoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::generator::generate_medium_seeded;
+    use crate::generator::generate_seeded;
+    use crate::grader::Difficulty;
 
     fn sample() -> Session {
-        let mut s = Session::new(generate_medium_seeded(3));
+        let mut s = Session::new(generate_seeded(Difficulty::Medium, 3));
         // One correct entry and one mistake.
         let i = (0..CELLS).find(|&i| s.value(i) == 0).unwrap();
         let right = s.solution()[i];

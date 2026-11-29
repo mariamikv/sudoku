@@ -1,6 +1,6 @@
 //! End-to-end flows through `Game`, including "close and reopen the app".
 
-use sudoku_core::{Game, GameAction, GameStatus};
+use sudoku_core::{grade, Board, Difficulty, Game, GameAction, GameStatus};
 
 fn first_empty(game: &Game) -> u8 {
     game.snapshot().cells.iter().position(|&v| v == 0).unwrap() as u8
@@ -16,6 +16,22 @@ fn wrong_digit(game: &Game, i: u8) -> u8 {
         1
     } else {
         d + 1
+    }
+}
+
+#[test]
+fn new_games_are_graded_medium() {
+    // Until the level picker lands (task 3.x), every game is Medium, and the
+    // technique grader must agree.
+    for seed in 0..5 {
+        let dir = tempfile::tempdir().unwrap();
+        let game = Game::open_seeded(dir.path(), seed);
+        let board = Board::from_cells(game.session().puzzle()).unwrap();
+        assert_eq!(
+            grade(&board).difficulty,
+            Some(Difficulty::Medium),
+            "seed {seed}"
+        );
     }
 }
 

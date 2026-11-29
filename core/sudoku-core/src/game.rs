@@ -1,7 +1,8 @@
 //! `Game`: a session plus write-through persistence. The FFI layer wraps this
 //! type, adding a `Mutex` for thread safety.
 
-use crate::generator::generate_medium;
+use crate::generator::generate;
+use crate::grader::Difficulty;
 use crate::session::{EnterOutcome, GameAction, GameSnapshot, Session};
 use crate::store::Store;
 use rand::rngs::SmallRng;
@@ -34,7 +35,7 @@ impl Game {
         let store = Store::new(storage_dir);
         let (session, needs_save) = match store.load() {
             Ok(Some(s)) => (s, false),
-            Ok(None) | Err(_) => (Session::new(generate_medium(&mut rng)), true),
+            Ok(None) | Err(_) => (Session::new(generate(Difficulty::Medium, &mut rng)), true),
         };
         let mut game = Self {
             session,
@@ -75,7 +76,7 @@ impl Game {
     /// Generates a new puzzle (~ms; call off the UI thread). No-op while playing.
     pub fn new_game(&mut self) -> GameSnapshot {
         if self.session.can(GameAction::NewGame) {
-            let puzzle = generate_medium(&mut self.rng);
+            let puzzle = generate(Difficulty::Medium, &mut self.rng);
             if self.session.start_new(puzzle) {
                 self.persist();
             }

@@ -460,7 +460,10 @@ mod tests {
         let mut s = session();
         s.enter_at(2, 4);
         let before = s.clone();
-        assert!(!s.start_new(crate::generator::generate_medium_seeded(1)));
+        assert!(!s.start_new(crate::generator::generate_seeded(
+            crate::grader::Difficulty::Medium,
+            1
+        )));
         assert_eq!(s, before);
     }
 
@@ -478,7 +481,7 @@ mod tests {
     fn new_game_after_win_and_after_loss() {
         let mut s = session();
         fill_all(&mut s);
-        let next = crate::generator::generate_medium_seeded(9);
+        let next = crate::generator::generate_seeded(crate::grader::Difficulty::Medium, 9);
         assert!(s.start_new(next));
         assert_eq!(s.status(), GameStatus::Playing);
         assert_eq!(s.mistakes(), 0);
@@ -488,7 +491,10 @@ mod tests {
         for _ in 0..3 {
             s.enter_at(i, d);
         }
-        assert!(s.start_new(crate::generator::generate_medium_seeded(10)));
+        assert!(s.start_new(crate::generator::generate_seeded(
+            crate::grader::Difficulty::Medium,
+            10
+        )));
         assert_eq!(s.status(), GameStatus::Playing);
     }
 

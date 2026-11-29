@@ -4,11 +4,13 @@
 //! `cargo test --release -- --ignored`
 
 use proptest::prelude::*;
-use sudoku_core::{generate_medium_seeded, grade, Board, Difficulty, Grade};
+use sudoku_core::{generate_seeded, grade, Board, Difficulty, Grade};
+
+const LEVELS: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard];
 
 /// Checks one generated puzzle against the grader's contract.
 fn check_grade(seed: u64) -> Result<(), TestCaseError> {
-    let p = generate_medium_seeded(seed);
+    let p = generate_seeded(LEVELS[(seed % 3) as usize], seed);
     let board = Board::from_cells(&p.givens).unwrap();
     let Grade { difficulty, steps } = grade(&board);
 

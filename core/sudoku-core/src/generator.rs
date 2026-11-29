@@ -1,10 +1,13 @@
-//! Puzzle generator: randomized fill, then dig holes while keeping a unique
-//! solution.
+//! Puzzle generator: randomized fill, dig down while keeping a unique
+//! solution, then fill back until the technique grade matches the level.
 //!
 //! The reference article also fills a grid with DFS and then removes cells
-//! up to a per-level quota, but it never checks uniqueness. Here every removal
-//! is kept only if the puzzle still has exactly one solution, so "the correct
-//! digit" for a cell is always well defined.
+//! up to a per-level quota, but it never checks uniqueness and sets the level
+//! by blank count alone. Here every removal keeps exactly one solution, so
+//! "the correct digit" is always well defined, and the level comes from the
+//! techniques a person needs (see [`crate::grader`]).
+//!
+//! Spec: `openspec/changes/add-difficulty-levels/` (Difficulty Levels).
 
 use crate::board::{Board, CELLS};
 use crate::grader::{grade, Difficulty};
@@ -13,13 +16,6 @@ use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
 use rand::{Rng, SeedableRng};
 use std::ops::RangeInclusive;
-
-/// Fewest givens a Medium puzzle may have.
-pub const MEDIUM_MIN_GIVENS: usize = 30;
-/// Most givens a Medium puzzle should have.
-pub const MEDIUM_MAX_GIVENS: usize = 34;
-/// Number of fresh grids tried before accepting the best result.
-pub const MAX_ATTEMPTS: usize = 5;
 
 /// A generated puzzle and its unique solution.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,8 +104,7 @@ fn dig_graded(
     target: usize,
     rng: &mut SmallRng,
 ) -> ([u8; CELLS], Difficulty) {
-    let mut board =
-        Board::from_cells(&dig(solution, 0, DIG_FLOOR, rng)).expect("dug grid is valid");
+    let mut board = Board::from_cells(&dig(solution, DIG_FLOOR, rng)).expect("dug grid is valid");
     let mut current = grade(&board).difficulty;
 
     let mut order: [u8; CELLS] = std::array::from_fn(|i| i as u8);
@@ -163,36 +158,6 @@ fn dig_graded(
     (*board.cells(), current)
 }
 
-/// Fills and digs up to `attempts` fresh grids, aiming for a clue count in
-/// `range`. Returns the first attempt in range, else the one with the
-/// fewest givens.
-fn generate_in(
-    range: RangeInclusive<usize>,
-    attempts: usize,
-    difficulty: Difficulty,
-    rng: &mut SmallRng,
-) -> Puzzle {
-    let (min, max) = (*range.start(), *range.end());
-    let mut best: Option<Puzzle> = None;
-    for _ in 0..attempts {
-        let target = rng.gen_range(range.clone());
-        let solution = random_full_grid(rng);
-        let givens = dig(&solution, target, min, rng);
-        let puzzle = Puzzle {
-            givens,
-            solution,
-            difficulty,
-        };
-        if puzzle.given_count() <= max {
-            return puzzle;
-        }
-        if best.map_or(true, |b| puzzle.given_count() < b.given_count()) {
-            best = Some(puzzle);
-        }
-    }
-    best.expect("attempts > 0")
-}
-
 /// Same as [`generate`], from a fixed seed. Repeatable, for tests.
 pub fn generate_seeded(difficulty: Difficulty, seed: u64) -> Puzzle {
     generate(difficulty, &mut SmallRng::seed_from_u64(seed))
@@ -203,21 +168,6 @@ impl Puzzle {
     pub fn given_count(&self) -> usize {
         self.givens.iter().filter(|&&v| v != 0).count()
     }
-}
-
-/// Generates a Medium puzzle (30–34 givens, unique solution).
-pub fn generate_medium(rng: &mut SmallRng) -> Puzzle {
-    generate_in(
-        MEDIUM_MIN_GIVENS..=MEDIUM_MAX_GIVENS,
-        MAX_ATTEMPTS,
-        Difficulty::Medium,
-        rng,
-    )
-}
-
-/// Same as [`generate_medium`], from a fixed seed. Repeatable, for tests.
-pub fn generate_medium_seeded(seed: u64) -> Puzzle {
-    generate_medium(&mut SmallRng::seed_from_u64(seed))
 }
 
 /// Builds a random complete valid grid.
@@ -243,14 +193,9 @@ fn random_full_grid(rng: &mut SmallRng) -> [u8; CELLS] {
 }
 
 /// Removes clues in random order (in 180°-symmetric pairs where possible),
-/// keeping each removal only if the solution stays unique. Stops at `target`
-/// givens. Never goes below `min_givens`.
-fn dig(
-    solution: &[u8; CELLS],
-    target: usize,
-    min_givens: usize,
-    rng: &mut SmallRng,
-) -> [u8; CELLS] {
+/// keeping each removal only if the solution stays unique. Never goes below
+/// `min_givens`.
+fn dig(solution: &[u8; CELLS], min_givens: usize, rng: &mut SmallRng) -> [u8; CELLS] {
     let mut board = Board::from_cells(solution).expect("solution grid is valid");
     let mut givens = CELLS;
 
@@ -258,7 +203,7 @@ fn dig(
     order.shuffle(rng);
 
     for &i in &order {
-        if givens <= target {
+        if givens <= min_givens {
             break;
         }
         let i = usize::from(i);
@@ -388,35 +333,5 @@ mod tests {
             assert_eq!(generate_seeded(d, 42), generate_seeded(d, 42));
             assert_ne!(generate_seeded(d, 1), generate_seeded(d, 2));
         }
-    }
-
-    #[test]
-    fn generated_puzzle_is_unique_and_consistent() {
-        for seed in 0..20 {
-            let p = generate_medium_seeded(seed);
-            let board = Board::from_cells(&p.givens).unwrap();
-            assert_eq!(count_solutions(&board, 2), 1, "seed {seed}");
-            assert_eq!(solve(&board).unwrap().cells(), &p.solution, "seed {seed}");
-            for i in 0..CELLS {
-                assert!(p.givens[i] == 0 || p.givens[i] == p.solution[i]);
-            }
-        }
-    }
-
-    #[test]
-    fn clue_count_in_medium_range() {
-        for seed in 0..50 {
-            let n = generate_medium_seeded(seed).given_count();
-            assert!(
-                (MEDIUM_MIN_GIVENS..=MEDIUM_MAX_GIVENS).contains(&n),
-                "seed {seed} gave {n} givens"
-            );
-        }
-    }
-
-    #[test]
-    fn same_seed_same_puzzle() {
-        assert_eq!(generate_medium_seeded(42), generate_medium_seeded(42));
-        assert_ne!(generate_medium_seeded(1), generate_medium_seeded(2));
     }
 }
