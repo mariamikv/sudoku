@@ -66,14 +66,25 @@ fn p95(mut samples: Vec<Duration>) -> Duration {
     samples[samples.len() * 95 / 100]
 }
 
-/// CI p95 limit for generating a puzzle of each level (desktop, 4x stricter
-/// than the phone targets of 50 / 100 / 300 ms).
+/// How much to relax the limits. 1 (default) = the CI limits; 4 = the phone
+/// targets, for runs on a device (`scripts/device-timing.sh` sets this).
+fn budget_scale() -> u32 {
+    std::env::var("SUDOKU_BUDGET_SCALE")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .filter(|&n| n >= 1)
+        .unwrap_or(1)
+}
+
+/// p95 limit for generating a puzzle of each level: 12 / 25 / 75 ms on CI
+/// (desktop, 4x stricter than the phone targets of 50 / 100 / 300 ms).
 fn generate_limit(d: Difficulty) -> Duration {
-    match d {
+    let ci = match d {
         Difficulty::Easy => Duration::from_millis(12),
         Difficulty::Medium => Duration::from_millis(25),
         Difficulty::Hard => Duration::from_millis(75),
-    }
+    };
+    ci * budget_scale()
 }
 
 /// Spec CI gate (Performance): p95 generate per level under its limit, and
@@ -106,6 +117,7 @@ fn performance_budget() {
     }
     let (s, g) = (p95(solve_times), p95(grade_times));
     println!("p95 solve = {s:?}, p95 grade = {g:?}");
-    assert!(s < Duration::from_micros(250), "solve p95 {s:?}");
-    assert!(g < Duration::from_micros(250), "grade p95 {g:?}");
+    let per_puzzle = Duration::from_micros(250) * budget_scale();
+    assert!(s < per_puzzle, "solve p95 {s:?}");
+    assert!(g < per_puzzle, "grade p95 {g:?}");
 }

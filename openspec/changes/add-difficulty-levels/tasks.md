@@ -37,6 +37,6 @@
 
 ## 7. Verification & release
 - [x] 7.1 `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo test --release -- --ignored`; `./gradlew testDebugUnitTest`. All pass (2026-11-29): Rust 93 lib + integration tests, release gates (Easy 1000/1000, Medium 1000/1000, Hard 998/1000 exact; p95 2.2 / 23.1 / 28.3 ms), Android 10 unit + 2 device tests on the Pixel_10 emulator; iOS CI green on `main`
-- [ ] 7.2 Measure Hard generation p95 on a mid-range device (< 300 ms)
+- [~] 7.2 Measure Hard generation p95 on a mid-range device (< 300 ms). `scripts/device-timing.sh` runs the Rust timing gate natively on any connected device against the phone budgets (`SUDOKU_BUDGET_SCALE=4`). Pixel_10 emulator (x86_64, near desktop speed): p95 Easy 1.9 / Medium 17.9 / Hard 26.1 ms, grade 0.17 ms. **Still needed:** run it on a real mid-range phone
 - [ ] 7.3 Manual QA: update an install that has a v1 save mid-game → game kept as Medium
 - [ ] 7.4 `openspec validate add-difficulty-levels --strict` (after `add-mvp-sudoku-game` is archived); archive after release

@@ -21,6 +21,7 @@ cargo install cargo-ndk
 ./gradlew :app:installDebug
 ./gradlew :app:testDebugUnitTest             # ViewModel tests (fake engine)
 ./gradlew :app:connectedDebugAndroidTest     # UI flow test on a device/emulator (real Rust core)
+../scripts/device-timing.sh                   # puzzle generation timing on the connected device (phone budgets)
 ./gradlew :app:lintDebug
 ```
 Debug builds use Rust's fast-compiling `dev` profile. Release builds use LTO and size
