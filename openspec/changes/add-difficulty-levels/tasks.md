@@ -29,7 +29,7 @@
 ## 5. Android
 - [x] 5.1 `GameViewModel.newGame(difficulty)`; UI state exposes `difficulty`, `lastDifficulty`, `levelSheetVisible`. ViewModel tests for open / cancel / pick written here (test-first) rather than in 5.3; `GameRoute` repeats the last level until 5.2 wires the sheet
 - [x] 5.2 Header shows level; `LevelSheet` (`ModalBottomSheet`) opened from popup New Game, preselect, Cancel back to popup; string resources. Verified on the Pixel_10 emulator: header shows the saved level, sheet preselects it, Cancel returns to the popup, Hard starts a Hard game; `GameFlowTest` updated to pick a level
-- [ ] 5.3 Compose UI test: win → New Game → Hard → header "Hard" (ViewModel tests are in 5.1)
+- [x] 5.3 Compose UI test `winThenPickHard`: solve the board through the UI → win → New Game → last level preselected → Cancel back to the popup → Hard → header "Hard", also after recreation (ViewModel tests are in 5.1). Passes on the Pixel_10 emulator
 
 ## 6. iOS (with `add-mvp-sudoku-game` 7.x)
 - [ ] 6.1 Header level, level sheet from popup New Game, preselect + Cancel; `newGame(difficulty)` via `Task.detached`

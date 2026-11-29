@@ -4,6 +4,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -24,10 +26,12 @@ import org.junit.runner.RunWith
 /**
  * End-to-end on a device, using the real Rust core: lose with 3 mistakes →
  * game-over popup (Restart / New Game) → popup survives activity recreation →
- * Restart → lose again → New Game gives a fresh board.
+ * Restart → lose again → New Game → pick a level gives a fresh board; and the
+ * level picker after a win.
  *
- * Note: the Rust game lives in the Application, so this is one test, run on a
- * fresh save file.
+ * Note: the Rust game lives in the Application, so the tests share one game per
+ * process: the save file is only fresh for the first test. Each test therefore
+ * needs only a game in progress with no mistakes, which is how every test ends.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -79,8 +83,98 @@ class GameFlowTest {
         assertNotEquals(givensBefore, compose.givenCells())
     }
 
+    /**
+     * Level picker (add-difficulty-levels, game-screen spec): win → New Game →
+     * the last level is preselected → Cancel returns to the win popup → pick
+     * Hard → a Hard game with "Hard" in the header, also after recreation.
+     *
+     * Needs only a game in progress, so it works whichever test runs first.
+     */
+    @Test
+    fun winThenPickHard() {
+        compose.solveBoard()
+        compose.waitUntilAtLeastOneExists(hasTestTag("won_dialog"), TIMEOUT)
+        val last = compose.difficultyText().lowercase()
+
+        compose.onNodeWithTag("dialog_new_game").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
+        compose.onNodeWithTag("level_$last").assertIsSelected()
+        compose.onNodeWithTag("level_hard").assertIsNotSelected()
+
+        // Cancel: back to the win popup, no new game.
+        compose.onNodeWithTag("level_cancel").performClick()
+        compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
+        compose.waitUntilAtLeastOneExists(hasTestTag("won_dialog"), TIMEOUT)
+
+        // Pick Hard.
+        compose.onNodeWithTag("dialog_new_game").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
+        compose.onNodeWithTag("level_hard").performClick()
+        compose.waitUntilDoesNotExist(hasTestTag("won_dialog"), TIMEOUT)
+        compose.waitUntil(TIMEOUT) { compose.difficultyText() == "Hard" }
+        assertEquals("Mistakes: 0/3", compose.mistakesText())
+
+        scenario.recreate()
+        compose.waitUntilAtLeastOneExists(hasTestTag("cell_0"), TIMEOUT)
+        assertEquals("Hard", compose.difficultyText())
+    }
+
     private companion object {
         const val TIMEOUT = 10_000L
+
+        fun ComposeTestRule.difficultyText(): String =
+            onNodeWithTag("difficulty").fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+
+        /** The board as 81 digits (0 = empty), read from the cells' accessibility labels. */
+        fun ComposeTestRule.readBoard(): IntArray = IntArray(81) { i ->
+            // "Row 3, column 5, 7, given" / "Row 3, column 5, 7" / "Row 3, column 5, empty"
+            cellDescription(i).split(", ")[2].toIntOrNull() ?: 0
+        }
+
+        /** Solves the visible board and enters every missing digit through the UI. */
+        fun ComposeTestRule.solveBoard() {
+            val board = readBoard()
+            val solution = board.copyOf()
+            check(solve(solution)) { "board has no solution" }
+            for (i in 0 until 81) {
+                if (board[i] != 0) continue
+                onNodeWithTag("cell_$i").performClick()
+                onNodeWithTag("digit_${solution[i]}").performClick()
+                waitUntil(TIMEOUT) { !isEmptyCell(i) }
+            }
+        }
+
+        /** Backtracking solver, always branching on the empty cell with the fewest options. */
+        fun solve(g: IntArray): Boolean {
+            var best = -1
+            var bestOptions = emptyList<Int>()
+            for (i in 0 until 81) {
+                if (g[i] != 0) continue
+                val options = (1..9).filter { d -> fits(g, i, d) }
+                if (best == -1 || options.size < bestOptions.size) {
+                    best = i
+                    bestOptions = options
+                }
+            }
+            if (best == -1) return true
+            for (d in bestOptions) {
+                g[best] = d
+                if (solve(g)) return true
+            }
+            g[best] = 0
+            return false
+        }
+
+        fun fits(g: IntArray, i: Int, d: Int): Boolean {
+            val r = i / 9
+            val c = i % 9
+            val b = (r / 3) * 27 + (c / 3) * 3
+            for (k in 0 until 9) {
+                if (g[r * 9 + k] == d || g[k * 9 + c] == d || g[b + (k / 3) * 9 + k % 3] == d) return false
+            }
+            return true
+        }
 
         fun ComposeTestRule.mistakesText(): String =
             onNodeWithTag("mistakes").fetchSemanticsNode()
