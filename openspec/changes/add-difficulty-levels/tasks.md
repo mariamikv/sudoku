@@ -36,7 +36,7 @@
 - [x] 6.2 XCTest for `GameModel` level flow (in 6.1); XCUITest `testWinThenPickHard`: win → New Game → last level preselected → Cancel back to the popup → Hard → header "Hard", also after relaunch. Passes on the iOS simulator in CI
 
 ## 7. Verification & release
-- [ ] 7.1 `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo test --release -- --ignored`; `./gradlew testDebugUnitTest`
+- [x] 7.1 `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo test --release -- --ignored`; `./gradlew testDebugUnitTest`. All pass (2026-11-29): Rust 93 lib + integration tests, release gates (Easy 1000/1000, Medium 1000/1000, Hard 998/1000 exact; p95 2.2 / 23.1 / 28.3 ms), Android 10 unit + 2 device tests on the Pixel_10 emulator; iOS CI green on `main`
 - [ ] 7.2 Measure Hard generation p95 on a mid-range device (< 300 ms)
 - [ ] 7.3 Manual QA: update an install that has a v1 save mid-game → game kept as Medium
 - [ ] 7.4 `openspec validate add-difficulty-levels --strict` (after `add-mvp-sudoku-game` is archived); archive after release
