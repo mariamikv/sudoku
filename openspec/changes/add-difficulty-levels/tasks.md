@@ -7,7 +7,7 @@
 - [x] 1.6 X-Wing, Swordfish (rows and columns). Unit tests; X-Wing reference puzzle → Hard
 - [x] 1.7 XY-Wing. Unit test
 - [x] 1.8 Unrated detection (a known puzzle needing chains → `None`, no panic). Test that the hidden single comes before an available X-Wing
-- [ ] 1.9 Property test: for any generated puzzle, the grader's final board equals `solve()` whenever the grade is `Some`
+- [x] 1.9 Property test: for any generated puzzle, the grader's final board equals `solve()` whenever the grade is `Some`
 
 ## 2. Generator (Rust)
 - [ ] 2.1 `generate(difficulty, rng)` / `generate_seeded`; `Puzzle.difficulty`; per-level clue ranges and retry limits as constants
