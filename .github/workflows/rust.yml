@@ -62,7 +62,8 @@ jobs:
       - name: Build criterion benches
         run: cargo bench --workspace --no-run --locked
 
-      # Spec (sudoku-engine): p95 generate < 12 ms and p95 solve < 0.25 ms on the
-      # CI runner, or the build fails. Also checks the 1,000-seed clue range.
+      # Spec (sudoku-engine, add-difficulty-levels): p95 generate < 12 / 25 / 75 ms
+      # (Easy / Medium / Hard) and p95 solve and grade < 0.25 ms on the CI runner,
+      # or the build fails. Also checks every level over 1,000 seeds.
       - name: Timing gate (release, ignored tests)
         run: cargo test -p sudoku-core --release --locked -- --ignored

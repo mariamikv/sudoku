@@ -14,7 +14,7 @@
 - [x] 2.2 Grade while generating: dig to a minimal puzzle, then fill back (one lookahead pass for an exact landing, then keep clues that stay at the level up to the clue target); safety net never returns harder or Unrated; fallback to closest-below. Medium 20 (later 30, task 2.4) / Hard 40 attempts and Medium budget 100 ms phone / 25 ms CI (agreed with the user; see design §3–4)
 - [x] 2.3 Replace `generate_medium*` call sites (game.rs, session/store tests, benches)
 - [x] 2.4 Property tests per level (1,000 seeds, `#[ignore]` release): ≥99% exact grade, 100% ≤ target, unique, givens ⊂ solution, clue range. Use the distribution to tune the ranges in `design.md`
-- [ ] 2.5 Benches: `grade`, `generate_{easy,medium,hard}`. Extend the release timing gate to the new CI limits (Easy 12 / Medium 25 / Hard 75 ms, 0.25 ms grade)
+- [x] 2.5 Benches: `grade`, `generate_{easy,medium,hard}`. Extend the release timing gate to the new CI limits (Easy 12 / Medium 25 / Hard 75 ms, 0.25 ms grade)
 
 ## 3. Session, persistence, game (Rust)
 - [ ] 3.1 `Session` keeps `difficulty` + `last_difficulty`; `start_new` takes the puzzle's level; snapshot fields

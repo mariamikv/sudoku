@@ -66,26 +66,46 @@ fn p95(mut samples: Vec<Duration>) -> Duration {
     samples[samples.len() * 95 / 100]
 }
 
-/// Spec CI gate (desktop, 4x safety factor): p95 Medium generate < 25 ms,
-/// p95 solve < 0.25 ms.
+/// CI p95 limit for generating a puzzle of each level (desktop, 4x stricter
+/// than the phone targets of 50 / 100 / 300 ms).
+fn generate_limit(d: Difficulty) -> Duration {
+    match d {
+        Difficulty::Easy => Duration::from_millis(12),
+        Difficulty::Medium => Duration::from_millis(25),
+        Difficulty::Hard => Duration::from_millis(75),
+    }
+}
+
+/// Spec CI gate (Performance): p95 generate per level under its limit, and
+/// p95 solve and p95 grade under 0.25 ms.
 #[test]
 #[ignore = "timing gate; run with --release -- --ignored"]
 fn performance_budget() {
-    let mut gen_times = Vec::new();
-    let mut solve_times = Vec::new();
-    for seed in 0..300u64 {
-        let t = Instant::now();
-        let p = generate_seeded(Difficulty::Medium, seed);
-        gen_times.push(t.elapsed());
+    let (mut solve_times, mut grade_times) = (Vec::new(), Vec::new());
+    for d in LEVELS {
+        let mut gen_times = Vec::new();
+        for seed in 0..300u64 {
+            let t = Instant::now();
+            let p = generate_seeded(d, seed);
+            gen_times.push(t.elapsed());
 
-        let board = Board::from_cells(&p.givens).unwrap();
-        let t = Instant::now();
-        let solved = solve(&board);
-        solve_times.push(t.elapsed());
-        assert!(solved.is_some());
+            let board = Board::from_cells(&p.givens).unwrap();
+            let t = Instant::now();
+            let solved = solve(&board);
+            solve_times.push(t.elapsed());
+            assert!(solved.is_some());
+
+            let t = Instant::now();
+            let g = grade(&board);
+            grade_times.push(t.elapsed());
+            assert!(g.difficulty.is_some());
+        }
+        let g = p95(gen_times);
+        println!("p95 generate {d:?} = {g:?}");
+        assert!(g < generate_limit(d), "generate {d:?} p95 {g:?}");
     }
-    let (g, s) = (p95(gen_times), p95(solve_times));
-    println!("p95 generate = {g:?}, p95 solve = {s:?}");
-    assert!(g < Duration::from_millis(25), "generate p95 {g:?}");
+    let (s, g) = (p95(solve_times), p95(grade_times));
+    println!("p95 solve = {s:?}, p95 grade = {g:?}");
     assert!(s < Duration::from_micros(250), "solve p95 {s:?}");
+    assert!(g < Duration::from_micros(250), "grade p95 {g:?}");
 }
