@@ -3,7 +3,7 @@
 - [x] 1.2 Easy techniques: naked single, hidden single. The "easiest step first" loop. Tests: singles-only reference puzzle → Easy
 - [x] 1.3 Locked candidates (pointing + claiming). Unit test on a crafted candidate grid for each
 - [x] 1.4 Naked pair, hidden pair. Unit tests; a reference puzzle → Medium
-- [ ] 1.5 Naked triple, hidden triple. Unit tests
+- [x] 1.5 Naked triple, hidden triple. Unit tests
 - [ ] 1.6 X-Wing, Swordfish (rows and columns). Unit tests; X-Wing reference puzzle → Hard
 - [ ] 1.7 XY-Wing. Unit test
 - [ ] 1.8 Unrated detection (a known puzzle needing chains → `None`, no panic). Test that the hidden single comes before an available X-Wing

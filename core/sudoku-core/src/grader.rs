@@ -155,6 +155,8 @@ const TECHNIQUES: &[TechniqueFn] = &[
     claiming,
     naked_pair,
     hidden_pair,
+    naked_triple,
+    hidden_triple,
 ];
 
 /// Grades a puzzle by the hardest technique tier needed to solve it.
@@ -356,6 +358,18 @@ fn naked_pair(grid: &CandidateGrid) -> Option<Step> {
 /// other candidate can be removed from those cells.
 fn hidden_pair(grid: &CandidateGrid) -> Option<Step> {
     hidden_subset(grid, 2, Technique::HiddenPair)
+}
+
+/// Naked triple: three cells of a unit whose candidates together are three
+/// digits (no cell needs all three). Those digits leave the rest of the unit.
+fn naked_triple(grid: &CandidateGrid) -> Option<Step> {
+    naked_subset(grid, 3, Technique::NakedTriple)
+}
+
+/// Hidden triple: three digits of a unit that fit only in the same three
+/// cells. Every other candidate leaves those cells.
+fn hidden_triple(grid: &CandidateGrid) -> Option<Step> {
+    hidden_subset(grid, 3, Technique::HiddenTriple)
 }
 
 /// Naked subset of size `n`: `n` cells of a unit whose candidates together
@@ -724,6 +738,8 @@ mod tests {
             claiming,
             naked_pair,
             hidden_pair,
+            naked_triple,
+            hidden_triple,
         ];
         assert_eq!(TECHNIQUES.len(), order.len());
         // Compare addresses (`std::ptr::fn_addr_eq` needs Rust 1.85; MSRV is 1.75).
@@ -874,5 +890,62 @@ mod tests {
             hard[0].eliminations,
             vec![(49, 4), (49, 7), (50, 2), (50, 7)]
         );
+    }
+
+    // ---- Task 1.5: triples ----
+
+    /// An empty-board grid where each `(cell, digits)` cell keeps only `digits`.
+    fn grid_with_each(cells: &[(usize, &[u8])]) -> CandidateGrid {
+        let mut grid = CandidateGrid::new(&Board::empty());
+        for &(i, keep) in cells {
+            for d in 1..=9 {
+                if !keep.contains(&d) {
+                    grid.eliminate(i, d);
+                }
+            }
+        }
+        grid
+    }
+
+    #[test]
+    fn naked_triple_without_any_cell_holding_all_three() {
+        // Cells 0, 1, 2 hold {1,2}, {2,3}, {1,3}: three cells, three digits,
+        // and no pair among them.
+        let grid = grid_with_each(&[(0, &[1, 2]), (1, &[2, 3]), (2, &[1, 3])]);
+        assert!(naked_pair(&grid).is_none());
+        let step = naked_triple(&grid).expect("naked triple in row 0");
+        assert_eq!(step.technique, Technique::NakedTriple);
+        assert!(step.placements.is_empty());
+        assert_eq!(step.eliminations, cross(&[3, 4, 5, 6, 7, 8], &[1, 2, 3]));
+    }
+
+    #[test]
+    fn naked_triple_in_a_column() {
+        // Cells 0, 36, 72 (column 0, three different boxes).
+        let grid = grid_with_each(&[(0, &[4, 5]), (36, &[5, 6]), (72, &[4, 5, 6])]);
+        let step = naked_triple(&grid).expect("naked triple in column 0");
+        assert_eq!(
+            step.eliminations,
+            cross(&[9, 18, 27, 45, 54, 63], &[4, 5, 6])
+        );
+    }
+
+    #[test]
+    fn hidden_triple_clears_other_candidates_from_its_cells() {
+        // In row 0, digits 1, 2, 3 fit only in cells 0, 1, 2.
+        let grid = grid_without_many(&[1, 2, 3], &[3, 4, 5, 6, 7, 8]);
+        assert!(naked_triple(&grid).is_none());
+        assert!(hidden_pair(&grid).is_none());
+        let step = hidden_triple(&grid).expect("hidden triple in row 0");
+        assert_eq!(step.technique, Technique::HiddenTriple);
+        assert!(step.placements.is_empty());
+        assert_eq!(step.eliminations, cross(&[0, 1, 2], &[4, 5, 6, 7, 8, 9]));
+    }
+
+    #[test]
+    fn triples_need_something_to_remove() {
+        let empty = CandidateGrid::new(&Board::empty());
+        assert!(naked_triple(&empty).is_none());
+        assert!(hidden_triple(&empty).is_none());
     }
 }
