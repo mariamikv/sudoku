@@ -10,7 +10,7 @@
 - [x] 1.9 Property test: for any generated puzzle, the grader's final board equals `solve()` whenever the grade is `Some`
 
 ## 2. Generator (Rust)
-- [ ] 2.1 `generate(difficulty, rng)` / `generate_seeded`; `Puzzle.difficulty`; per-level clue ranges and retry limits as constants
+- [x] 2.1 `generate(difficulty, rng)` / `generate_seeded`; `Puzzle.difficulty`; per-level clue ranges and retry limits as constants
 - [ ] 2.2 Grade while digging: roll back removals that overshoot or go Unrated; stop on exact grade + range; fallback to closest-below
 - [ ] 2.3 Replace `generate_medium*` call sites (game.rs, session/store tests, benches)
 - [ ] 2.4 Property tests per level (1,000 seeds, `#[ignore]` release): ≥99% exact grade, 100% ≤ target, unique, givens ⊂ solution, clue range. Use the distribution to tune the ranges in `design.md`

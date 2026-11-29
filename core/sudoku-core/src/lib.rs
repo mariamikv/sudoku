@@ -15,7 +15,7 @@ pub mod store;
 
 pub use board::{Board, BoardError};
 pub use game::Game;
-pub use generator::{generate_medium, generate_medium_seeded, Puzzle};
+pub use generator::{generate, generate_medium, generate_medium_seeded, generate_seeded, Puzzle};
 pub use grader::{grade, Difficulty, Grade, Step, Technique};
 pub use session::{
     EnterOutcome, GameAction, GameSnapshot, GameStatus, Session, WrongEntry, MAX_MISTAKES,

@@ -104,10 +104,15 @@ pub struct Session {
 impl Session {
     /// Starts a fresh game for `puzzle`.
     pub fn new(puzzle: Puzzle) -> Self {
-        let empty_left = puzzle.givens.iter().filter(|&&v| v == 0).count() as u8;
+        Self::fresh(puzzle.givens, puzzle.solution)
+    }
+
+    /// A fresh game (no entries, no mistakes) for these givens and solution.
+    fn fresh(givens: [u8; CELLS], solution: [u8; CELLS]) -> Self {
+        let empty_left = givens.iter().filter(|&&v| v == 0).count() as u8;
         Self {
-            puzzle: puzzle.givens,
-            solution: puzzle.solution,
+            puzzle: givens,
+            solution,
             entries: [0; CELLS],
             mistakes: 0,
             status: if empty_left == 0 {
@@ -267,10 +272,7 @@ impl Session {
             return false;
         }
         let seq = self.error_seq;
-        *self = Self::new(Puzzle {
-            givens: self.puzzle,
-            solution: self.solution,
-        });
+        *self = Self::fresh(self.puzzle, self.solution);
         self.error_seq = seq;
         true
     }
@@ -324,6 +326,8 @@ mod tests {
         Puzzle {
             givens: *Board::parse(PUZZLE).unwrap().cells(),
             solution: *Board::parse(SOLUTION).unwrap().cells(),
+            // This puzzle is solvable with singles only.
+            difficulty: crate::grader::Difficulty::Easy,
         }
     }
 

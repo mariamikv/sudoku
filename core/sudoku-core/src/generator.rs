@@ -7,10 +7,12 @@
 //! digit" for a cell is always well defined.
 
 use crate::board::{Board, CELLS};
+use crate::grader::Difficulty;
 use crate::solver::{count_solutions, solve_randomized};
 use rand::rngs::SmallRng;
 use rand::seq::SliceRandom;
 use rand::{Rng, SeedableRng};
+use std::ops::RangeInclusive;
 
 /// Fewest givens a Medium puzzle may have.
 pub const MEDIUM_MIN_GIVENS: usize = 30;
@@ -26,6 +28,72 @@ pub struct Puzzle {
     pub givens: [u8; CELLS],
     /// The unique complete solution.
     pub solution: [u8; CELLS],
+    /// The level this puzzle was generated for.
+    pub difficulty: Difficulty,
+}
+
+/// Clue-count range for a level (inclusive). The technique grade decides the
+/// level; the range is a second guard on how full the board looks.
+pub fn givens_range(difficulty: Difficulty) -> RangeInclusive<usize> {
+    match difficulty {
+        Difficulty::Easy => 36..=45,
+        Difficulty::Medium => 30..=35,
+        Difficulty::Hard => 25..=31,
+    }
+}
+
+/// How many fresh grids the generator tries for a level before accepting
+/// the best attempt.
+pub fn max_attempts(difficulty: Difficulty) -> usize {
+    match difficulty {
+        Difficulty::Easy | Difficulty::Medium => 5,
+        Difficulty::Hard => 20,
+    }
+}
+
+/// Generates a puzzle for `difficulty` with a unique solution.
+pub fn generate(difficulty: Difficulty, rng: &mut SmallRng) -> Puzzle {
+    generate_in(
+        givens_range(difficulty),
+        max_attempts(difficulty),
+        difficulty,
+        rng,
+    )
+}
+
+/// Fills and digs up to `attempts` fresh grids, aiming for a clue count in
+/// `range`. Returns the first attempt in range, else the one with the
+/// fewest givens.
+fn generate_in(
+    range: RangeInclusive<usize>,
+    attempts: usize,
+    difficulty: Difficulty,
+    rng: &mut SmallRng,
+) -> Puzzle {
+    let (min, max) = (*range.start(), *range.end());
+    let mut best: Option<Puzzle> = None;
+    for _ in 0..attempts {
+        let target = rng.gen_range(range.clone());
+        let solution = random_full_grid(rng);
+        let givens = dig(&solution, target, min, rng);
+        let puzzle = Puzzle {
+            givens,
+            solution,
+            difficulty,
+        };
+        if puzzle.given_count() <= max {
+            return puzzle;
+        }
+        if best.map_or(true, |b| puzzle.given_count() < b.given_count()) {
+            best = Some(puzzle);
+        }
+    }
+    best.expect("attempts > 0")
+}
+
+/// Same as [`generate`], from a fixed seed. Repeatable, for tests.
+pub fn generate_seeded(difficulty: Difficulty, seed: u64) -> Puzzle {
+    generate(difficulty, &mut SmallRng::seed_from_u64(seed))
 }
 
 impl Puzzle {
@@ -37,20 +105,12 @@ impl Puzzle {
 
 /// Generates a Medium puzzle (30–34 givens, unique solution).
 pub fn generate_medium(rng: &mut SmallRng) -> Puzzle {
-    let mut best: Option<Puzzle> = None;
-    for _ in 0..MAX_ATTEMPTS {
-        let target = rng.gen_range(MEDIUM_MIN_GIVENS..=MEDIUM_MAX_GIVENS);
-        let solution = random_full_grid(rng);
-        let givens = dig(&solution, target, rng);
-        let puzzle = Puzzle { givens, solution };
-        if puzzle.given_count() <= MEDIUM_MAX_GIVENS {
-            return puzzle;
-        }
-        if best.map_or(true, |b| puzzle.given_count() < b.given_count()) {
-            best = Some(puzzle);
-        }
-    }
-    best.expect("MAX_ATTEMPTS > 0")
+    generate_in(
+        MEDIUM_MIN_GIVENS..=MEDIUM_MAX_GIVENS,
+        MAX_ATTEMPTS,
+        Difficulty::Medium,
+        rng,
+    )
 }
 
 /// Same as [`generate_medium`], from a fixed seed. Repeatable, for tests.
@@ -82,8 +142,13 @@ fn random_full_grid(rng: &mut SmallRng) -> [u8; CELLS] {
 
 /// Removes clues in random order (in 180°-symmetric pairs where possible),
 /// keeping each removal only if the solution stays unique. Stops at `target`
-/// givens. Never goes below [`MEDIUM_MIN_GIVENS`].
-fn dig(solution: &[u8; CELLS], target: usize, rng: &mut SmallRng) -> [u8; CELLS] {
+/// givens. Never goes below `min_givens`.
+fn dig(
+    solution: &[u8; CELLS],
+    target: usize,
+    min_givens: usize,
+    rng: &mut SmallRng,
+) -> [u8; CELLS] {
     let mut board = Board::from_cells(solution).expect("solution grid is valid");
     let mut givens = CELLS;
 
@@ -99,7 +164,7 @@ fn dig(solution: &[u8; CELLS], target: usize, rng: &mut SmallRng) -> [u8; CELLS]
             continue; // already removed as the mirror of an earlier cell
         }
         let j = CELLS - 1 - i;
-        let pair = j != i && board.get(j) != 0 && givens >= MEDIUM_MIN_GIVENS + 2;
+        let pair = j != i && board.get(j) != 0 && givens >= min_givens + 2;
         let (di, dj) = (board.get(i), board.get(j));
 
         board.clear(i);
@@ -122,6 +187,72 @@ fn dig(solution: &[u8; CELLS], target: usize, rng: &mut SmallRng) -> [u8; CELLS]
 mod tests {
     use super::*;
     use crate::solver::solve;
+
+    const LEVELS: [Difficulty; 3] = [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard];
+
+    // ---- Task 2.1: per-level API ----
+
+    #[test]
+    fn level_constants_match_the_design() {
+        assert_eq!(givens_range(Difficulty::Easy), 36..=45);
+        assert_eq!(givens_range(Difficulty::Medium), 30..=35);
+        assert_eq!(givens_range(Difficulty::Hard), 25..=31);
+        assert_eq!(max_attempts(Difficulty::Easy), 5);
+        assert_eq!(max_attempts(Difficulty::Medium), 5);
+        assert_eq!(max_attempts(Difficulty::Hard), 20);
+    }
+
+    #[test]
+    fn generate_tags_the_requested_level() {
+        for d in LEVELS {
+            assert_eq!(generate_seeded(d, 7).difficulty, d);
+        }
+    }
+
+    #[test]
+    fn generate_gives_unique_consistent_puzzles_for_every_level() {
+        for d in LEVELS {
+            for seed in 0..10 {
+                let p = generate_seeded(d, seed);
+                let board = Board::from_cells(&p.givens).unwrap();
+                assert_eq!(count_solutions(&board, 2), 1, "{d:?} seed {seed}");
+                assert_eq!(solve(&board).unwrap().cells(), &p.solution);
+                for i in 0..CELLS {
+                    assert!(p.givens[i] == 0 || p.givens[i] == p.solution[i]);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn generate_never_goes_below_the_level_range() {
+        for d in LEVELS {
+            let range = givens_range(d);
+            for seed in 0..10 {
+                let n = generate_seeded(d, seed).given_count();
+                assert!(n >= *range.start(), "{d:?} seed {seed}: {n} givens");
+            }
+        }
+    }
+
+    #[test]
+    fn easy_and_medium_land_in_their_clue_range() {
+        for d in [Difficulty::Easy, Difficulty::Medium] {
+            let range = givens_range(d);
+            for seed in 0..20 {
+                let n = generate_seeded(d, seed).given_count();
+                assert!(range.contains(&n), "{d:?} seed {seed}: {n} givens");
+            }
+        }
+    }
+
+    #[test]
+    fn generate_is_deterministic_per_level() {
+        for d in LEVELS {
+            assert_eq!(generate_seeded(d, 42), generate_seeded(d, 42));
+            assert_ne!(generate_seeded(d, 1), generate_seeded(d, 2));
+        }
+    }
 
     #[test]
     fn generated_puzzle_is_unique_and_consistent() {
