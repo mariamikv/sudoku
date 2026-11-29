@@ -1,0 +1,41 @@
+Prerequisite: `add-mvp-sudoku-game` and `add-difficulty-levels` are archived (MVP first) before
+this change is archived. Implementation can start before that; the deltas below are written
+against their specs.
+
+## 1. Core: wrong digits, Erase, New Game, NoGame (Rust, `sudoku-core`)
+- [ ] 1.1 `Session.wrong`: wrong digits stay in the cell; the entry table in design §1 (correct over wrong, wrong over wrong, same wrong digit ignored); `remaining` counts givens + correct only; win ignores wrong digits. Tests for every scenario in `specs/game-session` "Digit Entry and Mistakes", "Winning", "Snapshot API"
+- [ ] 1.2 `erase()` intent (selected wrong digit only; ignored otherwise and outside `Playing`; mistakes / `last_error` / `error_seq` unchanged). Tests for "Erase"
+- [ ] 1.3 `GameStatus::actions()`: `Playing → [Restart, NewGame]`; `new_game` accepted while `Playing`; restart clears wrong digits. Tests for "Available Actions per Status", "Restart", "New Game", "Losing"
+- [ ] 1.4 `GameStatus::NoGame`: empty snapshot, only `NewGame`, other intents ignored, nothing saved. Tests for "Game State Machine"
+- [ ] 1.5 Save format v3 (`wrong` field, validation per design §4); v1/v2 load with no wrong digits; fixture files `tests/fixtures/save_v1.json`, `save_v2.json`. Tests for `specs/game-persistence` "Versioned Format", "Save Format Migration", "Write-Through Save"
+- [ ] 1.6 `Game::open`: no file → `NoGame`; unreadable file → delete it, `NoGame`, `last_difficulty` from its hint else Medium. Tests for "First Launch and Corrupt Data", "Restore on Launch"
+
+## 2. FFI and bindings
+- [ ] 2.1 UniFFI: `GameStatus::NoGame`, `GameController.erase()`, `GameSnapshot.wrong`. Regenerate bindings (`scripts/gen-bindings.sh`), build Android native libs; bindings stay uncommitted. Android and iOS compile with the new status handled (temporary: `NoGame` shows the level sheet on today's screen until 4.x)
+
+## 3. Visual foundation (both platforms)
+- [ ] 3.1 Android: `SudokuColors` tokens (light/dark) + custom `ColorScheme`; dynamic colour and `playerEntryColor` removed; JVM unit test for every contrast pair in design §7
+- [ ] 3.2 Android: bundle Inter + Fraunces (`res/font`, `OFL.txt`), `Typography` ramp, `tnum lnum` digits, spacing / radius constants
+- [ ] 3.3 iOS: one colour set per token (Any/Dark) in the asset catalog; XCTest for the contrast pairs; Inter + Fraunces in the bundle (`UIAppFonts`, `OFL.txt`); type ramp and spacing / radius constants
+
+## 4. Android screens (Compose)
+- [ ] 4.1 `navigation-compose` with `Home`, `Game`, `Privacy` routes; always start on Home. ViewModel tests first: Home shows Resume only for `Playing`, filled count = 81 − Σ remaining
+- [ ] 4.2 Game header (back, level title `difficulty`, mistakes pill with dots, polite live region) and board cell states (selection outline, peer tint, same-digit pill, wrong underline + hatch, focus ring, labels). D-pad / arrow keys move the selection
+- [ ] 4.3 Number pad 5×2 with "n left", completed state and Erase (`erase` tag); Restart + New Game row; wrong-entry shake (Reduce Motion aware), haptics unchanged
+- [ ] 4.4 End-of-game cards (Solved / Out of mistakes) replacing the popups; solved announcement and focus; level sheet with descriptions, replace warning, no preselection, focus return
+- [ ] 4.5 Landscape layout with the new components; 200% font scale; RTL. Update `GameFlowTest` and add UI tests: resume from Home, New Game during play with warning, erase a wrong digit, lose → card Restart, win → card New Game → Hard. Pass on the Pixel_10 emulator
+- [ ] 4.6 Settings sheet (theme radio group, Privacy Policy row), theme in DataStore applied at once; Privacy Policy screen. UI test: pick Dark → relaunch → still dark
+- [ ] 4.7 `core-splashscreen` (kept until the first snapshot, exit animation) and adaptive icon with monochrome layer
+
+## 5. iOS screens (SwiftUI, verified in `.github/workflows/ios.yml`)
+- [ ] 5.1 `NavigationStack` with a `Route` enum (Home, Game, Privacy); always start on Home. `GameModel` XCTests first for Home state and filled count
+- [ ] 5.2 Game header, board cell states, number pad with Erase, Restart + New Game row, shake with `accessibilityReduceMotion`, Large Content Viewer on cells and keys
+- [ ] 5.3 End-of-game cards, solved announcement and focus; level sheet (`.presentationDetents`) with descriptions, warning, no preselection
+- [ ] 5.4 Landscape, iPhone SE, Dynamic Type to AX5 / 200%, RTL. Update `SudokuUITests` with the same flows as 4.5; green in iOS CI
+- [ ] 5.5 Settings sheet, theme in `@AppStorage("theme")` (`preferredColorScheme`), Privacy Policy screen; XCUITest pick Dark → relaunch → still dark
+- [ ] 5.6 `UILaunchScreen` colour + mark with the same exit in the first view; app icon (1024 master, dark and tinted variants)
+
+## 6. Verification and release
+- [ ] 6.1 `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo test --release -- --ignored`; `./gradlew testDebugUnitTest` and `connectedDebugAndroidTest` on the emulator; iOS CI green on `develop`
+- [ ] 6.2 Manual pass against the design canvas on the Pixel 10 (light, dark, 200%, TalkBack, landscape) and iOS simulator screenshots from CI (light, dark, SE); replace `docs/screenshots/`
+- [ ] 6.3 Fill in the Privacy Policy date and contact address before release; archive after ship (after `add-mvp-sudoku-game` and `add-difficulty-levels`)
