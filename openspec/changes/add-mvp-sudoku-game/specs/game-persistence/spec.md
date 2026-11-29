@@ -1,3 +1,7 @@
+## Purpose
+
+How the current game survives the app being closed, killed or updated: one versioned save file, written atomically after every change and restored on launch.
+
 ## ADDED Requirements
 
 ### Requirement: Write-Through Save

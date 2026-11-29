@@ -1,3 +1,7 @@
+## Purpose
+
+The single game screen in the Android (Jetpack Compose) and iOS (SwiftUI) apps: what it shows, how it reacts to taps and mistakes, and how it stays accessible.
+
 ## ADDED Requirements
 
 ### Requirement: Single Game Screen
@@ -25,17 +29,10 @@ box (subtle highlight), and cells holding the same digit as the selected cell.
 - **THEN** its row, column and box are lightly highlighted, and every other 7 on the board is highlighted
 
 ### Requirement: Wrong Entry Feedback
-When the snapshot carries `last_error`, the UI SHALL give two kinds of feedback at once:
-- **Color:** the wrong digit is drawn in the target cell in the theme's error color (red),
-  then fades out after ~800 ms, leaving the cell empty. The mistakes counter
-  briefly turns the same red.
-- **Vibration:** a short error haptic. Android uses `HapticFeedbackConstants.REJECT`
-  (API 30+), falling back to a ~50 ms `Vibrator` one-shot. iOS uses
-  `UINotificationFeedbackGenerator().notificationOccurred(.error)`.
-
-The third mistake SHALL use a stronger haptic (Android: long press / ~150 ms; iOS: `.heavy`
-impact) before the game-over popup appears. Haptics SHALL respect the system setting
-(no vibration when the device has haptics turned off).
+When the snapshot carries `last_error`, the UI SHALL at once draw the wrong digit in the
+target cell in the theme's error color (red), fade it out after ~800 ms leaving the cell
+empty, briefly turn the mistakes counter the same red, and play a short error haptic.
+Haptics SHALL respect the system setting.
 
 #### Scenario: Wrong entry
 - **WHEN** the player enters a wrong digit
@@ -44,6 +41,22 @@ impact) before the game-over popup appears. Haptics SHALL respect the system set
 #### Scenario: Correct entry has no error feedback
 - **WHEN** the player enters a correct digit
 - **THEN** the digit shows in the normal entry color and there is no error vibration
+
+#### Scenario: Platform haptics
+- **WHEN** a wrong digit is entered
+- **THEN** Android uses `HapticFeedbackConstants.REJECT` (API 30+), falling back to a ~50 ms `Vibrator` one-shot, and iOS uses `UINotificationFeedbackGenerator().notificationOccurred(.error)`
+
+#### Scenario: Haptics turned off
+- **WHEN** the device has haptics turned off and a wrong digit is entered
+- **THEN** there is no vibration, and the red digit still shows
+
+### Requirement: Third Mistake Feedback
+The third mistake SHALL use a stronger haptic than other mistakes, played before the
+game-over popup appears.
+
+#### Scenario: Third mistake
+- **WHEN** the player makes the third mistake
+- **THEN** Android plays a long-press (~150 ms) haptic and iOS a `.heavy` impact, and then the game-over popup appears
 
 ### Requirement: Restart Button During Play
 While the status is `Playing`, a **Restart** button SHALL be visible below the number pad.

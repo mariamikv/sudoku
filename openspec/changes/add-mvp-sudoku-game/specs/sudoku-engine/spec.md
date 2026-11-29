@@ -1,3 +1,7 @@
+## Purpose
+
+The puzzle engine shared by both apps: the board model and its constraint checks, the solver that proves a puzzle has exactly one solution, and the generator that creates puzzles.
+
 ## ADDED Requirements
 
 ### Requirement: Board Model
@@ -38,15 +42,18 @@ The engine SHALL provide a depth-first backtracking solver that:
 - **THEN** it returns 0 solutions without panicking
 
 ### Requirement: Puzzle Generation
-The engine SHALL generate a puzzle in two phases:
-1. **Fill:** build a complete, valid grid with randomized DFS. Candidate digits are shuffled
-   at each step. As a shortcut, the three diagonal boxes may be filled first from random
-   permutations, because they are independent.
-2. **Dig:** visit cells in random order and remove each clue (or its 180°-symmetric pair)
-   only if `count_solutions(limit = 2) == 1` still holds afterwards. Stop when the target
-   clue count is reached.
+The engine SHALL generate a puzzle in two phases: **fill** a complete, valid grid with
+randomized DFS, then **dig** clues out in random order while the puzzle keeps exactly one
+solution, until the target clue count is reached. The generator SHALL accept an optional
+seed so tests are deterministic.
 
-The generator SHALL accept an optional seed so tests are deterministic.
+#### Scenario: Randomized fill
+- **WHEN** a grid is filled
+- **THEN** candidate digits are shuffled at each DFS step, and the three diagonal boxes may be filled first from random permutations, because they are independent
+
+#### Scenario: Removal keeps the solution unique
+- **WHEN** a clue (or its 180°-symmetric pair) is removed while digging
+- **THEN** the removal is kept only if `count_solutions(limit = 2) == 1` still holds afterwards
 
 #### Scenario: Unique solution guaranteed
 - **WHEN** a puzzle is generated

@@ -3,15 +3,18 @@
 ### Requirement: Technique Grader
 The engine SHALL provide a human-style solver that works on per-cell candidate masks and
 never guesses. It SHALL repeatedly apply the easiest technique that places a digit or
-removes a candidate, restarting from the easiest technique after each step. Techniques
-and their tiers:
-- **Easy:** naked single, hidden single;
-- **Medium:** locked candidates (pointing and claiming), naked pair, hidden pair;
-- **Hard:** naked triple, hidden triple, X-Wing, Swordfish, XY-Wing.
+removes a candidate, restarting from the easiest technique after each step, and SHALL
+return the ordered list of steps (technique and affected cells).
 
-The grade of a puzzle SHALL be the highest tier used to solve it. A puzzle the grader
-cannot finish SHALL be graded *Unrated*. The grader SHALL also return the ordered list
-of steps (technique and affected cells).
+#### Scenario: Easiest step first
+- **WHEN** a hidden single and an X-Wing are both available
+- **THEN** the grader applies the hidden single first
+
+### Requirement: Technique Tiers
+Each technique SHALL belong to one tier: **Easy** (naked single, hidden single),
+**Medium** (locked candidates: pointing and claiming; naked pair, hidden pair) or **Hard**
+(naked triple, hidden triple, X-Wing, Swordfish, XY-Wing). A puzzle's grade SHALL be the
+highest tier used to solve it; a puzzle the grader cannot finish SHALL be graded *Unrated*.
 
 #### Scenario: Singles-only puzzle
 - **WHEN** a puzzle that naked and hidden singles alone can solve is graded
@@ -29,18 +32,11 @@ of steps (technique and affected cells).
 - **WHEN** a puzzle that cannot be finished with the listed techniques is graded
 - **THEN** its grade is Unrated and the grader returns without panicking
 
-#### Scenario: Easiest step first
-- **WHEN** a hidden single and an X-Wing are both available
-- **THEN** the grader applies the hidden single first
-
 ### Requirement: Difficulty Levels
 The engine SHALL offer three levels, `Easy`, `Medium` and `Hard`, which map to the grader
 tiers of the same name. A generated puzzle for a level SHALL have a grade equal to that
-level, a unique solution, and a clue count inside the level's range (starting values:
-Easy 36–45, Medium 30–35, Hard 25–31). The generator SHALL never return an Unrated
-puzzle or one graded above the requested level. If no attempt within the retry limit
-(Easy 5, Medium 30, Hard 40) reaches the exact grade, it SHALL return the attempt
-graded closest below the requested level.
+level, a unique solution, and a clue count inside the level's range: Easy 36–45,
+Medium 30–35, Hard 25–31.
 
 #### Scenario: Exact grade
 - **WHEN** 1,000 puzzles per level are generated with different seeds
@@ -54,14 +50,25 @@ graded closest below the requested level.
 - **WHEN** two puzzles are generated with the same level and seed
 - **THEN** both puzzles and solutions are identical
 
+### Requirement: Never Harder Than Requested
+The generator SHALL never return an Unrated puzzle or one graded above the requested
+level. If no attempt within the retry limit (Easy 5, Medium 30, Hard 40) reaches the exact
+grade, it SHALL return the attempt graded closest below the requested level.
+
+#### Scenario: Retry limit reached
+- **WHEN** no attempt within the retry limit reaches the requested grade
+- **THEN** the generator returns the attempt graded closest below the requested level, never one above it and never an Unrated one
+
 ### Requirement: Grading During Generation
 After digging down, the generator SHALL grade the board. If it is harder than the target
-level or Unrated, the generator SHALL try putting back single solution digits and keep the
-first one that makes the grade equal the target. Once the grade equals the target, it SHALL
-add further clues only while the grade stays at the target, until the attempt's clue target
-is reached. A clue that would make the grade easier than the target SHALL NOT be kept while
-looking for the target. If the target cannot be reached, clues SHALL be added until the
-grade is at or below the target, so no attempt ends harder than requested.
+level or Unrated, it SHALL put back single solution digits and keep the first one that
+makes the grade equal the target; clues that would make it easier than the target SHALL
+NOT be kept. Once at the target, it SHALL add clues only while the grade stays there,
+until the attempt's clue target is reached.
+
+#### Scenario: Target unreachable in an attempt
+- **WHEN** no single clue brings a Hard-graded or Unrated board down to the target level
+- **THEN** clues are added until the grade is at or below the target, so the attempt never ends harder than requested
 
 #### Scenario: Overshoot repaired
 - **WHEN** an Easy puzzle is requested and the dug board needs a pair
@@ -74,17 +81,28 @@ grade is at or below the target, so no attempt ends harder than requested.
 ## MODIFIED Requirements
 
 ### Requirement: Puzzle Generation
-The engine SHALL generate a puzzle for a requested `Difficulty` in two phases:
-1. **Fill:** build a complete, valid grid with randomized DFS. Candidate digits are shuffled
-   at each step. As a shortcut, the three diagonal boxes may be filled first from random
-   permutations, because they are independent.
-2. **Dig:** visit cells in random order and remove each clue (or its 180°-symmetric pair)
-   only if `count_solutions(limit = 2) == 1` still holds afterwards, down to at least
-   17 givens. Then put clues back to reach the target grade and clue range (see Grading
-   During Generation). Clues put back are single cells, so symmetry may not hold.
+The engine SHALL generate a puzzle for a requested `Difficulty` in two phases: **fill** a
+complete, valid grid with randomized DFS, then **dig** clues out in random order while the
+puzzle keeps exactly one solution, down to at least 17 givens, and put clues back to reach
+the target grade and clue range (see Grading During Generation). The generator SHALL accept
+an optional seed so tests are deterministic, and the returned puzzle SHALL carry the
+difficulty it was generated for.
 
-The generator SHALL accept an optional seed so tests are deterministic. The returned
-puzzle SHALL carry the difficulty it was generated for.
+#### Scenario: Randomized fill
+- **WHEN** a grid is filled
+- **THEN** candidate digits are shuffled at each DFS step, and the three diagonal boxes may be filled first from random permutations, because they are independent
+
+#### Scenario: Removal keeps the solution unique
+- **WHEN** a clue (or its 180°-symmetric pair) is removed while digging
+- **THEN** the removal is kept only if `count_solutions(limit = 2) == 1` still holds afterwards
+
+#### Scenario: Clues put back are single cells
+- **WHEN** clues are put back to reach the target grade
+- **THEN** each one is a single cell, so the 180° symmetry from digging may not hold
+
+#### Scenario: Puzzle carries its level
+- **WHEN** a puzzle is generated for Hard
+- **THEN** the returned puzzle's difficulty is Hard
 
 #### Scenario: Unique solution guaranteed
 - **WHEN** a puzzle of any level is generated

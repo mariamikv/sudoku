@@ -1,3 +1,7 @@
+## Purpose
+
+The rules of one game: the Playing / Lost / Won states, the three-mistake limit, which actions (Restart, New Game) are available, and the snapshot the apps render. The apps hold no rules of their own.
+
 ## ADDED Requirements
 
 ### Requirement: Game State Machine

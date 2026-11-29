@@ -23,21 +23,19 @@ forward the choice.
 ## MODIFIED Requirements
 
 ### Requirement: Single Game Screen
-Both apps (Jetpack Compose on Android, SwiftUI on iOS) SHALL show one screen containing,
-top to bottom:
-- a header with the title, the current level (`Easy`, `Medium` or `Hard` from
-  `snapshot.difficulty`), and a mistakes indicator `Mistakes: n/3`;
-- a square 9x9 board with thicker lines between 3x3 boxes;
-- a 1–9 number pad;
-- a **Restart** button, visible while playing;
-- a modal popup for game over (Restart / New Game) and for a win (New Game);
-- a modal level sheet opened from New Game (see Level Picker).
-
-There SHALL be no navigation, menus, or other screens.
+Both apps (Jetpack Compose on Android, SwiftUI on iOS) SHALL show one screen with, top to
+bottom: a header (title, current level, `Mistakes: n/3`), a square 9x9 board with thicker
+lines between 3x3 boxes, a 1–9 number pad and, while playing, a **Restart** button; plus
+modal popups for game over and win, and a level sheet opened from New Game (see Level
+Picker). There SHALL be no navigation, menus, or other screens.
 
 #### Scenario: App launch
 - **WHEN** the app opens
 - **THEN** the game screen is shown directly with the restored or new game, and the header shows its level
+
+#### Scenario: Header shows the level
+- **WHEN** a Hard game is in progress
+- **THEN** the header shows "Hard", taken from `snapshot.difficulty`
 
 ### Requirement: Non-blocking New Game
 Puzzle generation SHALL run off the main thread (Kotlin `Dispatchers.Default`, Swift

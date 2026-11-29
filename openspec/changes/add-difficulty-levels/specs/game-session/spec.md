@@ -19,13 +19,19 @@ the session's `difficulty` and the remembered `last_difficulty`.
 - **THEN** the snapshot's `last_difficulty` is Hard
 
 ### Requirement: Snapshot API
-Every intent SHALL return an immutable `GameSnapshot` containing: 81 cell values,
-81 given flags, the selected cell (optional), mistakes, max mistakes (3), status,
-available actions, `last_error` (optional), `error_seq` (a counter that goes up on every
-wrong entry, so the UI can fire feedback once per mistake), per-digit remaining counts (to dim
-completed digits on the keypad), `difficulty` (the current game's level) and
-`last_difficulty` (the level to preselect for the next New Game). The snapshot SHALL NOT
-expose the solution.
+Every intent SHALL return an immutable `GameSnapshot` with the board (81 cell values,
+81 given flags, the optional selected cell), mistakes and max mistakes (3), status,
+available actions, error feedback (`last_error`, `error_seq`), per-digit remaining counts,
+and the levels (`difficulty` of the current game, `last_difficulty` to preselect for the
+next New Game). The snapshot SHALL NOT expose the solution.
+
+#### Scenario: One feedback per mistake
+- **WHEN** the player enters the same wrong digit twice in a row
+- **THEN** `error_seq` goes up each time, so the UI fires the feedback once per mistake
+
+#### Scenario: Completed digits
+- **WHEN** all nine 5s are on the board
+- **THEN** the remaining count for 5 is 0, so the keypad can dim it
 
 #### Scenario: Solution stays hidden
 - **WHEN** the UI receives any snapshot
