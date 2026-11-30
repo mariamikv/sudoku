@@ -171,10 +171,12 @@ impl Session {
     /// Rebuilds a session from saved parts, checking that they are consistent.
     /// `status` must equal the status the data implies. `difficulty` is the
     /// level of this game; `last_difficulty` is the last level the player picked.
+    #[allow(clippy::too_many_arguments)]
     pub fn restore(
         puzzle: [u8; CELLS],
         solution: [u8; CELLS],
         entries: [u8; CELLS],
+        wrong: [u8; CELLS],
         mistakes: u8,
         status: GameStatus,
         difficulty: Difficulty,
@@ -194,6 +196,11 @@ impl Session {
             }
             if entries[i] != 0 && (puzzle[i] != 0 || entries[i] != solution[i]) {
                 return err("entry is on a given or does not match solution");
+            }
+            if wrong[i] != 0
+                && (wrong[i] > 9 || puzzle[i] != 0 || entries[i] != 0 || wrong[i] == solution[i])
+            {
+                return err("wrong digit is on a filled cell or matches the solution");
             }
             if puzzle[i] == 0 && entries[i] == 0 {
                 empty_left += 1;
@@ -215,8 +222,7 @@ impl Session {
             puzzle,
             solution,
             entries,
-            // Saved wrong digits arrive with save format v3 (task 1.5).
-            wrong: [0; CELLS],
+            wrong,
             mistakes,
             status,
             selected: None,
@@ -846,35 +852,36 @@ mod tests {
         s.enter_at(2, 4);
         let (i, d) = wrong_move(&s);
         s.enter_at(i, d);
-        let r = Session::restore(
-            s.puzzle,
-            s.solution,
-            s.entries,
-            1,
-            GameStatus::Playing,
-            M,
-            M,
-        )
-        .unwrap();
+        let restore = |entries, wrong, mistakes, status| {
+            Session::restore(s.puzzle, s.solution, entries, wrong, mistakes, status, M, M)
+        };
+        let r = restore(s.entries, s.wrong, 1, GameStatus::Playing).unwrap();
         assert_eq!(r.entries, s.entries);
+        assert_eq!(r.wrong, s.wrong);
+        assert_eq!(r.wrong[usize::from(i)], d);
         assert_eq!(r.mistakes(), 1);
 
         // Wrong status.
-        assert!(
-            Session::restore(s.puzzle, s.solution, s.entries, 1, GameStatus::Won, M, M).is_err()
-        );
+        assert!(restore(s.entries, s.wrong, 1, GameStatus::Won).is_err());
         // Entry that disagrees with the solution.
         let mut bad = s.entries;
         bad[3] = 9;
-        assert!(Session::restore(s.puzzle, s.solution, bad, 1, GameStatus::Playing, M, M).is_err());
+        assert!(restore(bad, s.wrong, 1, GameStatus::Playing).is_err());
         // Too many mistakes.
-        assert!(
-            Session::restore(s.puzzle, s.solution, s.entries, 4, GameStatus::Lost, M, M).is_err()
-        );
-        // Lost status restores.
-        assert!(
-            Session::restore(s.puzzle, s.solution, s.entries, 3, GameStatus::Lost, M, M).is_ok()
-        );
+        assert!(restore(s.entries, s.wrong, 4, GameStatus::Lost).is_err());
+        // Lost status restores, wrong digits included.
+        assert!(restore(s.entries, s.wrong, 3, GameStatus::Lost).is_ok());
+
+        // Wrong digits on a given, on a correct entry, or equal to the solution.
+        let mut on_given = s.wrong;
+        on_given[0] = 1; // cell 0 is a given 5
+        assert!(restore(s.entries, on_given, 1, GameStatus::Playing).is_err());
+        let mut on_entry = s.wrong;
+        on_entry[2] = 1; // cell 2 holds the correct 4
+        assert!(restore(s.entries, on_entry, 1, GameStatus::Playing).is_err());
+        let mut equals_solution = s.wrong;
+        equals_solution[usize::from(i)] = s.solution[usize::from(i)];
+        assert!(restore(s.entries, equals_solution, 1, GameStatus::Playing).is_err());
     }
 
     // ---- add-difficulty-levels task 3.1: levels in the session ----
@@ -931,6 +938,7 @@ mod tests {
             s.puzzle,
             s.solution,
             s.entries,
+            s.wrong,
             0,
             GameStatus::Playing,
             Difficulty::Easy,

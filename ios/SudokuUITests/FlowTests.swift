@@ -37,20 +37,15 @@ final class FlowTests: XCTestCase {
 
     func testReopeningRestoresBoardAndMistakes() {
         let app = XCUIApplication.launchFresh()
-        let wrongCell = app.makeOneMistake()
-        // Wrong digits are saved from format v3 on (redesign task 1.5); until
-        // then compare every other cell.
-        let others = { (labels: [String]) in
-            labels.enumerated().filter { $0.offset != wrongCell }.map(\.element)
-        }
-        let board = others(app.boardLabels())
+        app.makeOneMistake()
+        let board = app.boardLabels() // the wrong digit included (save format v3)
         app.terminate()
 
         let reopened = XCUIApplication()
         reopened.launch() // no reset: opens the saved game
         XCTAssertTrue(reopened.cell(0).waitForExistence(timeout: XCUIApplication.timeout))
         XCTAssertEqual(reopened.mistakesText, "Mistakes: 1/3")
-        XCTAssertEqual(others(reopened.boardLabels()), board)
+        XCTAssertEqual(reopened.boardLabels(), board)
     }
 
     func testReopeningAfterLosingShowsTheGameOverPopup() {

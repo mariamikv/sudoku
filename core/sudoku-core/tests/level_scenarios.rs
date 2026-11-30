@@ -11,7 +11,7 @@
 //! | game-session / Solution stays hidden | `snapshot_hides_solution` (session.rs) |
 //! | game-session / Difficulty reported | `difficulty_reported_in_every_snapshot` (here) |
 //! | game-persistence / Update mid-game | `v1_save_from_fixture_keeps_progress_as_medium` (here) |
-//! | game-persistence / Rewritten as v2 | `v1_save_is_rewritten_as_v2_after_a_move` (here) |
+//! | game-persistence / Rewritten as v2 (now v3, see redesign_scenarios.rs) | `v1_save_is_rewritten_as_v3_after_a_move` (here) |
 //! | game-persistence / Corrupt file | `unreadable_save_restarts_at_medium`, `corrupt_save_starts_new_game_and_overwrites` (game_flow.rs) |
 //! | game-persistence / First launch | `first_launch_is_medium` (game_flow.rs) |
 //! | game-persistence / Version present | `file_format_is_versioned_with_digit_strings` (store.rs) |
@@ -100,7 +100,7 @@ fn v1_save_from_fixture_keeps_progress_as_medium() {
 }
 
 #[test]
-fn v1_save_is_rewritten_as_v2_after_a_move() {
+fn v1_save_is_rewritten_as_v3_after_a_move() {
     let dir = tempfile::tempdir().unwrap();
     write_fixture(dir.path());
     let mut game = Game::open_seeded(dir.path(), 25);
@@ -115,7 +115,7 @@ fn v1_save_is_rewritten_as_v2_after_a_move() {
 
     let v: serde_json::Value =
         serde_json::from_slice(&fs::read(dir.path().join("game.json")).unwrap()).unwrap();
-    assert_eq!(v["version"], 2);
+    assert_eq!(v["version"], 3);
     assert_eq!(v["difficulty"], "medium");
     assert_eq!(v["last_difficulty"], "medium");
 

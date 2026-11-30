@@ -67,15 +67,7 @@ fn reopen_restores_progress() {
         game.select(i);
         game.enter(wrong_digit(&game, i));
         let s = game.snapshot();
-        // Wrong digits are saved from format v3 on (redesign task 1.5); until
-        // then compare givens and correct digits only.
-        let placed: Vec<u8> = s
-            .cells
-            .iter()
-            .zip(&s.wrong)
-            .map(|(&v, &w)| if w { 0 } else { v })
-            .collect();
-        (placed, s.mistakes)
+        (s.cells, s.mistakes)
     }; // "app closed"
 
     let game = Game::open_seeded(dir.path(), 999);
@@ -200,7 +192,7 @@ fn corrupt_save_starts_new_game_and_overwrites() {
     let game = Game::open_seeded(dir.path(), 10);
     assert_eq!(game.snapshot().status, GameStatus::Playing);
     let text = std::fs::read_to_string(dir.path().join("game.json")).unwrap();
-    assert!(text.contains("\"version\":2"));
+    assert!(text.contains("\"version\":3"));
 }
 
 // ---- add-difficulty-levels task 3.2: picking the level for a new game ----

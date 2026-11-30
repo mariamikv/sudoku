@@ -1,17 +1,20 @@
 //! Save file: one versioned JSON document, written atomically.
 //!
 //! Spec: `openspec/changes/add-mvp-sudoku-game/specs/game-persistence/spec.md`,
-//! with format v2 from `openspec/changes/add-difficulty-levels/`.
+//! with format v2 from `openspec/changes/add-difficulty-levels/` and v3 from
+//! `openspec/changes/redesign-paper-and-ink/`.
 //!
-//! Format (version 2):
+//! Format (version 3):
 //! ```json
-//! {"version":2,"difficulty":"hard","last_difficulty":"hard",
+//! {"version":3,"difficulty":"hard","last_difficulty":"hard",
 //!  "puzzle":"5300700…","solution":"534678912…",
-//!  "entries":"0040000…","mistakes":1,"status":"playing"}
+//!  "entries":"0040000…","wrong":"0000200…","mistakes":1,"status":"playing"}
 //! ```
 //!
-//! Version 1 is the same without the two level fields. It still loads, as a
-//! Medium game, and is rewritten as version 2 on the next save.
+//! `wrong` holds the wrong digits still on the board (0 = none). Version 2 is
+//! the same without `wrong`; version 1 also lacks the two level fields. Both
+//! still load (v1 as a Medium game), with no wrong digits, and are rewritten
+//! as version 3 on the next save.
 
 use crate::board::CELLS;
 use crate::grader::Difficulty;
@@ -23,7 +26,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 /// Current save format version.
-pub const SAVE_VERSION: u32 = 2;
+pub const SAVE_VERSION: u32 = 3;
 /// Save file name inside the platform's storage directory.
 pub const FILE_NAME: &str = "game.json";
 const TMP_FILE_NAME: &str = "game.json.tmp";
@@ -31,15 +34,18 @@ const TMP_FILE_NAME: &str = "game.json.tmp";
 #[derive(Serialize, Deserialize, Debug)]
 struct SaveFile {
     version: u32,
-    /// Level of the saved game (v2 only).
+    /// Level of the saved game (v2 and later).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     difficulty: Option<Difficulty>,
-    /// Last level the player picked (v2 only).
+    /// Last level the player picked (v2 and later).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_difficulty: Option<Difficulty>,
     puzzle: String,
     solution: String,
     entries: String,
+    /// Wrong digits still on the board (v3 and later).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    wrong: Option<String>,
     mistakes: u8,
     status: SavedStatus,
 }
@@ -189,6 +195,7 @@ fn encode(s: &Session) -> SaveFile {
         puzzle: digits_to_string(s.puzzle()),
         solution: digits_to_string(s.solution()),
         entries: digits_to_string(s.entries()),
+        wrong: Some(digits_to_string(s.wrong())),
         mistakes: s.mistakes(),
         status: s.status().into(),
     }
@@ -198,17 +205,24 @@ fn decode(f: SaveFile) -> Result<Session, StoreError> {
     let (difficulty, last_difficulty) = match (f.version, f.difficulty, f.last_difficulty) {
         // Version 1 has no level fields: every v1 game is Medium.
         (1, _, _) => (Difficulty::Medium, Difficulty::Medium),
-        (2, Some(d), Some(last)) => (d, last),
-        (2, _, _) => return Err(StoreError::Corrupt("missing difficulty".into())),
+        (2 | 3, Some(d), Some(last)) => (d, last),
+        (2 | 3, _, _) => return Err(StoreError::Corrupt("missing difficulty".into())),
         (v, _, _) => return Err(StoreError::Corrupt(format!("unknown version {v}"))),
     };
     let puzzle = string_to_digits(&f.puzzle, "puzzle")?;
     let solution = string_to_digits(&f.solution, "solution")?;
     let entries = string_to_digits(&f.entries, "entries")?;
+    // Versions 1 and 2 had no wrong digits on the board; v3 must say.
+    let wrong = match (f.version, &f.wrong) {
+        (1 | 2, _) => [0; CELLS],
+        (_, Some(w)) => string_to_digits(w, "wrong")?,
+        (_, None) => return Err(StoreError::Corrupt("missing wrong digits".into())),
+    };
     Session::restore(
         puzzle,
         solution,
         entries,
+        wrong,
         f.mistakes,
         f.status.into(),
         difficulty,
@@ -286,11 +300,11 @@ mod tests {
         store.save(&sample()).unwrap();
         let v: serde_json::Value =
             serde_json::from_slice(&fs::read(store.file_path()).unwrap()).unwrap();
-        assert_eq!(v["version"], 2);
+        assert_eq!(v["version"], 3);
         assert_eq!(v["difficulty"], "medium");
         assert_eq!(v["last_difficulty"], "medium");
         assert_eq!(v["status"], "playing");
-        for k in ["puzzle", "solution", "entries"] {
+        for k in ["puzzle", "solution", "entries", "wrong"] {
             assert_eq!(v[k].as_str().unwrap().len(), 81, "{k}");
         }
         assert!(!dir.path().join(TMP_FILE_NAME).exists());
@@ -312,7 +326,7 @@ mod tests {
         let good = fs::read_to_string(store.file_path()).unwrap();
 
         let cases = [
-            good.replace("\"version\":2", "\"version\":99"),
+            good.replace("\"version\":3", "\"version\":99"),
             good.replace("\"status\":\"playing\"", "\"status\":\"won\""),
             good.replace("\"mistakes\":1", "\"mistakes\":7"),
         ];
@@ -376,6 +390,7 @@ mod tests {
             *s.puzzle(),
             *s.solution(),
             *s.entries(),
+            *s.wrong(),
             s.mistakes(),
             s.status(),
             Difficulty::Easy,
@@ -402,7 +417,7 @@ mod tests {
     }
 
     #[test]
-    fn v1_save_is_rewritten_as_v2() {
+    fn v1_save_is_rewritten_as_v3() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::new(dir.path());
         fs::write(store.file_path(), v1_file()).unwrap();
@@ -410,7 +425,8 @@ mod tests {
         store.save(&s).unwrap();
         let v: serde_json::Value =
             serde_json::from_slice(&fs::read(store.file_path()).unwrap()).unwrap();
-        assert_eq!(v["version"], 2);
+        assert_eq!(v["version"], 3);
+        assert_eq!(v["wrong"], "0".repeat(81));
         assert_eq!(v["difficulty"], "medium");
         assert_eq!(v["last_difficulty"], "medium");
     }
@@ -429,6 +445,87 @@ mod tests {
 
         let mut v: serde_json::Value = serde_json::from_str(&good).unwrap();
         v.as_object_mut().unwrap().remove("last_difficulty");
+        fs::write(store.file_path(), v.to_string()).unwrap();
+        assert!(matches!(store.load(), Err(StoreError::Corrupt(_))));
+    }
+
+    // ---- redesign-paper-and-ink task 1.5: save format v3 ----
+
+    /// The sample game plus a wrong digit left in the next empty cell.
+    fn sample_with_wrong() -> (Session, usize, u8) {
+        let mut s = sample();
+        let i = (0..CELLS).find(|&i| s.value(i) == 0).unwrap();
+        let d = s.solution()[i] % 9 + 1;
+        assert_eq!(s.enter_at(i as u8, d), crate::session::EnterOutcome::Wrong);
+        (s, i, d)
+    }
+
+    #[test]
+    fn wrong_digits_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        let (s, i, d) = sample_with_wrong();
+        store.save(&s).unwrap();
+        let loaded = store.load().unwrap().unwrap();
+        assert_eq!(loaded.wrong()[i], d);
+        assert_eq!(loaded.wrong(), s.wrong());
+        assert_eq!(loaded.mistakes(), 2);
+        assert!(loaded.snapshot().wrong[i]);
+    }
+
+    #[test]
+    fn v2_save_loads_with_no_wrong_digits() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        let entries = format!("004{}", "0".repeat(78));
+        let v2 = format!(
+            r#"{{"version":2,"difficulty":"hard","last_difficulty":"easy","puzzle":"{PUZZLE}","solution":"{SOLUTION}","entries":"{entries}","mistakes":1,"status":"playing"}}"#
+        );
+        fs::write(store.file_path(), v2).unwrap();
+        let s = store.load().unwrap().unwrap();
+        assert_eq!(s.wrong(), &[0; CELLS]);
+        assert_eq!(s.difficulty(), Difficulty::Hard);
+        assert_eq!(s.last_difficulty(), Difficulty::Easy);
+        assert_eq!(s.mistakes(), 1);
+    }
+
+    #[test]
+    fn invalid_wrong_digits_are_corrupt() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        let (s, i, _) = sample_with_wrong();
+        store.save(&s).unwrap();
+        let good: serde_json::Value =
+            serde_json::from_slice(&fs::read(store.file_path()).unwrap()).unwrap();
+        let wrong_with = |cell: usize, digit: u8| {
+            let mut w: Vec<u8> = good["wrong"].as_str().unwrap().bytes().collect();
+            w[cell] = b'0' + digit;
+            String::from_utf8(w).unwrap()
+        };
+        let given = (0..CELLS).find(|&c| s.puzzle()[c] != 0).unwrap();
+        let correct = (0..CELLS).find(|&c| s.entries()[c] != 0).unwrap();
+        let cases = [
+            ("wrong length", "000".to_owned()),
+            ("on a given", wrong_with(given, s.solution()[given] % 9 + 1)),
+            (
+                "on a correct digit",
+                wrong_with(correct, s.solution()[correct] % 9 + 1),
+            ),
+            ("equals the solution", wrong_with(i, s.solution()[i])),
+        ];
+        for (name, bad) in cases {
+            let mut v = good.clone();
+            v["wrong"] = bad.into();
+            fs::write(store.file_path(), v.to_string()).unwrap();
+            assert!(
+                matches!(store.load(), Err(StoreError::Corrupt(_))),
+                "{name}"
+            );
+        }
+
+        // v3 without the field.
+        let mut v = good.clone();
+        v.as_object_mut().unwrap().remove("wrong");
         fs::write(store.file_path(), v.to_string()).unwrap();
         assert!(matches!(store.load(), Err(StoreError::Corrupt(_))));
     }
