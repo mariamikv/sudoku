@@ -1,8 +1,8 @@
 import XCTest
 
-/// Level picker (add-difficulty-levels task 6.2, game-screen spec): win → New
-/// Game → the last level is preselected → Cancel returns to the win popup →
-/// pick Hard → a Hard game with "Hard" in the header, also after relaunch.
+/// game-screen "Level Sheet" and "End-of-Game Cards" (Solved): win → New Game
+/// → nothing preselected, no warning → Cancel returns to the card → pick Hard
+/// → a Hard game with "Hard" in the header, also after relaunch.
 final class LevelPickerTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -12,27 +12,28 @@ final class LevelPickerTests: XCTestCase {
         let app = XCUIApplication.launchFresh()
         XCTAssertEqual(app.staticTexts["difficulty"].label, "Medium")
         app.solveBoard()
-        let won = app.alerts["Puzzle solved!"]
-        XCTAssertTrue(won.waitForExistence(timeout: XCUIApplication.timeout))
+        let card = app.element("card_solved")
+        XCTAssertTrue(card.waitForExistence(timeout: XCUIApplication.timeout))
 
-        won.buttons["New Game"].firstMatch.tap()
+        app.buttons["card_new_game"].tap()
         let medium = app.buttons["level_medium"]
         XCTAssertTrue(medium.waitForExistence(timeout: XCUIApplication.timeout))
-        XCTAssertTrue(medium.isSelected, "last level is preselected")
-        XCTAssertFalse(app.buttons["level_hard"].isSelected)
+        XCTAssertFalse(medium.isSelected, "no level is preselected")
+        XCTAssertFalse(app.element("level_warning").exists)
+        XCTAssertEqual(medium.label, "Start Medium game. Fewer clues. Some steps need planning.")
         screenshot(app, "level-sheet")
 
-        // Cancel: back to the win popup, no new game.
+        // Cancel: back to the card, no new game.
         app.buttons["level_cancel"].tap()
-        XCTAssertTrue(won.waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertTrue(card.waitForExistence(timeout: XCUIApplication.timeout))
 
         // Pick Hard.
-        won.buttons["New Game"].firstMatch.tap()
+        app.buttons["card_new_game"].tap()
         XCTAssertTrue(app.buttons["level_hard"].waitForExistence(timeout: XCUIApplication.timeout))
         app.buttons["level_hard"].tap()
         app.waitUntil { app.staticTexts["difficulty"].label == "Hard" }
         XCTAssertEqual(app.mistakesText, "Mistakes: 0 of 3")
-        XCTAssertFalse(won.exists)
+        XCTAssertFalse(card.exists)
         screenshot(app, "hard-game")
 
         app.terminate()

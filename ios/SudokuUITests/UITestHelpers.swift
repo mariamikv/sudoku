@@ -52,7 +52,12 @@ extension XCUIApplication {
                 if mistakes >= 3 || !isEmpty(i) { break }
             }
         }
-        XCTAssertTrue(alerts["Game over"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(element("card_lost").waitForExistence(timeout: Self.timeout))
+    }
+
+    /// Any element by accessibility identifier (cards and notes are containers, not buttons).
+    func element(_ identifier: String) -> XCUIElement {
+        descendants(matching: .any)[identifier].firstMatch
     }
 
     func waitUntil(_ condition: @escaping () -> Bool, file: StaticString = #filePath, line: UInt = #line) {

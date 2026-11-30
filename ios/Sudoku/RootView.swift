@@ -31,14 +31,15 @@ struct RootView: View {
             set: { if !$0 { model.dismissLevelSheet() } }
         )) {
             LevelSheet(
-                lastPicked: model.lastDifficulty ?? .medium,
+                replacing: model.snapshot.flatMap { $0.status == .playing ? $0.difficulty : nil },
                 onPick: { level in
                     model.newGame(level: level)
                     if path.isEmpty { path = [.game] }
                 },
                 onCancel: model.dismissLevelSheet
             )
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
     }
 }

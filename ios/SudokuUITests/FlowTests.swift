@@ -18,21 +18,21 @@ final class FlowTests: XCTestCase {
         XCTAssertEqual(app.givenLabels(), givens, "Restart keeps the same puzzle")
     }
 
-    func testSolvingTheBoardShowsTheWinPopup() {
+    func testSolvingTheBoardShowsTheSolvedCard() {
         let app = XCUIApplication.launchFresh()
         app.solveBoard()
 
-        let alert = app.alerts["Puzzle solved!"]
-        XCTAssertTrue(alert.waitForExistence(timeout: XCUIApplication.timeout))
-        XCTAssertTrue(alert.buttons["New Game"].exists)
-        XCTAssertFalse(alert.buttons["Restart"].exists, "no Restart once solved")
-        screenshot(app, "won")
+        XCTAssertTrue(app.element("card_solved").waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertTrue(app.staticTexts["Medium · 0 mistakes"].exists)
+        XCTAssertTrue(app.buttons["card_new_game"].exists)
+        XCTAssertTrue(app.buttons["card_home"].exists)
+        XCTAssertFalse(app.buttons["card_restart"].exists, "no Restart once solved")
+        screenshot(app, "solved")
 
-        alert.buttons["New Game"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["level_medium"].waitForExistence(timeout: XCUIApplication.timeout))
-        app.buttons["level_medium"].tap()
-        app.waitUntil { !app.alerts["Puzzle solved!"].exists }
-        XCTAssertTrue(app.buttons["restart"].waitForExistence(timeout: XCUIApplication.timeout))
+        // Home: the finished game is not offered to resume.
+        app.buttons["card_home"].tap()
+        XCTAssertTrue(app.buttons["home_new_game"].waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertFalse(app.buttons["home_resume"].exists)
     }
 
     func testReopeningRestoresBoardAndMistakes() {

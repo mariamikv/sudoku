@@ -29,9 +29,6 @@ private struct GameScreen: View {
     let onBack: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Set when a popup button is tapped, so the popup stays closed until the
-    /// core's next snapshot arrives (SwiftUI closes alerts before that).
-    @State private var answered = false
     /// Last `errorSeq` given feedback; starts at the opened game's value so a
     /// restored game does not replay old feedback.
     @State private var handledSeq: UInt32
@@ -68,35 +65,13 @@ private struct GameScreen: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { shakeCell = nil }
     }
 
-    private func popup(_ status: GameStatus) -> Binding<Bool> {
-        Binding(
-            get: { snapshot.status == status && !model.generating && !model.levelSheetVisible && !answered },
-            set: { _ in }
-        )
-    }
-
-    private func answer(_ action: @escaping () -> Void) -> () -> Void {
-        { answered = true; action() }
-    }
+    private var ended: Bool { snapshot.status == .won || snapshot.status == .lost }
 
     var body: some View {
         layout
             .overlay {
                 if model.generating { GeneratingOverlay() }
             }
-            .alert("Game over", isPresented: popup(.lost)) {
-                Button("Restart", action: answer(model.restart))
-                Button("New Game", action: answer(model.openLevelSheet))
-            } message: {
-                Text(verbatim: "You made \(Int(snapshot.maxMistakes)) mistakes.")
-            }
-            .alert("Puzzle solved!", isPresented: popup(.won)) {
-                Button("New Game", action: answer(model.openLevelSheet))
-            } message: {
-                Text("Nice work. Ready for another one?")
-            }
-            .onReceive(model.$snapshot) { _ in answered = false }
-            .onChange(of: model.levelSheetVisible) { visible in if !visible { answered = false } }
             .onChange(of: snapshot.errorSeq) { _ in wrongEntryFeedback() }
     }
 
@@ -144,7 +119,15 @@ private struct GameScreen: View {
         )
     }
 
-    private var controls: some View {
+    @ViewBuilder private var controls: some View {
+        if ended && !model.generating {
+            EndCard(snapshot: snapshot, onRestart: model.restart, onNewGame: model.openLevelSheet, onHome: onBack)
+        } else {
+            padAndActions
+        }
+    }
+
+    private var padAndActions: some View {
         VStack(spacing: Space.s4) {
             NumberPadView(remaining: snapshot.remaining, enabled: inputEnabled, onDigit: model.enter, onErase: model.erase)
             if playing {
