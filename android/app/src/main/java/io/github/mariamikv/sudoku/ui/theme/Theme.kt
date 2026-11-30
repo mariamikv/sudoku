@@ -52,6 +52,11 @@ fun SudokuTheme(
 ) {
     val colors = if (darkTheme) DarkSudokuColors else LightSudokuColors
     CompositionLocalProvider(LocalSudokuColors provides colors) {
-        MaterialTheme(colorScheme = colors.toColorScheme(), content = content)
+        MaterialTheme(
+            colorScheme = colors.toColorScheme(),
+            typography = SudokuTypography,
+            shapes = SudokuShapes,
+            content = content,
+        )
     }
 }

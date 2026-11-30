@@ -15,7 +15,7 @@ against their specs.
 
 ## 3. Visual foundation (both platforms)
 - [x] 3.1 Android: `SudokuColors` tokens (light/dark) + custom `ColorScheme`; dynamic colour and `playerEntryColor` removed; JVM unit test for every contrast pair in design §7. `ui/theme/Colors.kt` (tokens, `LocalSudokuColors`, `contrastRatio`), `ColorContrastTest` (24 pairs per theme, incl. wrong digits on selection and peer); `EntryColorTest` removed with the workaround
-- [ ] 3.2 Android: bundle Inter + Fraunces (`res/font`, `OFL.txt`), `Typography` ramp, `tnum lnum` digits, spacing / radius constants
+- [x] 3.2 Android: bundle Inter + Fraunces (`res/font`, `OFL.txt`), `Typography` ramp, `tnum lnum` digits, spacing / radius constants. Variable TTFs from github.com/google/fonts (`res/font/inter.ttf`, `fraunces.ttf`; licences in `assets/licenses`); `Type.kt` (`SudokuTypography`, `SudokuType`), `Dimens.kt` (`Space`, `Radius`, `SudokuShapes`); `TypeAndShapeTest`
 - [ ] 3.3 iOS: one colour set per token (Any/Dark) in the asset catalog; XCTest for the contrast pairs; Inter + Fraunces in the bundle (`UIAppFonts`, `OFL.txt`); type ramp and spacing / radius constants
 
 ## 4. Android screens (Compose)
