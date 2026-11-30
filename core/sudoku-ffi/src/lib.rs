@@ -48,10 +48,12 @@ pub struct WrongEntry {
 /// Everything the screen needs. Never contains the solution.
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct GameSnapshot {
-    /// 81 values, row-major, 0 = empty.
+    /// 81 values, row-major, 0 = empty. Includes wrong digits (see `wrong`).
     pub cells: Vec<u8>,
     /// 81 flags, true = clue cell.
     pub givens: Vec<bool>,
+    /// 81 flags, true = the cell holds a wrong digit (stays until erased or replaced).
+    pub wrong: Vec<bool>,
     pub selected: Option<u8>,
     pub mistakes: u8,
     pub max_mistakes: u8,
@@ -113,6 +115,7 @@ impl From<core::GameSnapshot> for GameSnapshot {
         Self {
             cells: s.cells,
             givens: s.givens,
+            wrong: s.wrong,
             selected: s.selected,
             mistakes: s.mistakes,
             max_mistakes: s.max_mistakes,
@@ -152,7 +155,8 @@ impl GameController {
 #[uniffi::export]
 impl GameController {
     /// Opens the saved game in `storage_dir` (Android `filesDir`, iOS
-    /// Application Support), or starts a new Medium game.
+    /// Application Support). With no readable save the status is `NoGame`
+    /// until `new_game` is called.
     #[uniffi::constructor]
     pub fn new(storage_dir: String) -> Arc<Self> {
         Arc::new(Self {
@@ -172,6 +176,12 @@ impl GameController {
     /// Enters `digit` (1..=9) into the selected cell.
     pub fn enter(&self, digit: u8) -> GameSnapshot {
         self.lock().enter(digit).into()
+    }
+
+    /// Clears the wrong digit in the selected cell. Never removes a given or a
+    /// correct digit, and never gives a mistake back.
+    pub fn erase(&self) -> GameSnapshot {
+        self.lock().erase().into()
     }
 
     /// Resets the same puzzle. Available while playing and after losing.
@@ -221,6 +231,33 @@ mod tests {
         assert_eq!(s.actions, vec![GameAction::Restart, GameAction::NewGame]);
         assert_eq!(s.difficulty, Difficulty::Medium);
         assert_eq!(s.last_difficulty, Difficulty::Medium);
+    }
+
+    #[test]
+    fn wrong_digit_is_flagged_and_erased() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = controller(dir.path());
+        let mut s = c.new_game(Difficulty::Easy);
+        assert_eq!(s.wrong, vec![false; 81]);
+        // Try digits on empty cells until one is wrong. A correct digit locks
+        // its cell, so move on to the next empty cell when that happens.
+        let mut i = 0;
+        while s.mistakes == 0 {
+            i = s.cells.iter().position(|&v| v == 0).unwrap();
+            c.select(i as u8);
+            for d in 1..=9 {
+                s = c.enter(d);
+                if s.mistakes == 1 || s.cells[i] != 0 {
+                    break;
+                }
+            }
+        }
+        assert!(s.wrong[i]);
+        assert_ne!(s.cells[i], 0);
+        let s = c.erase();
+        assert!(!s.wrong[i]);
+        assert_eq!(s.cells[i], 0);
+        assert_eq!(s.mistakes, 1);
     }
 
     #[test]

@@ -43,6 +43,11 @@ final class GameModel: ObservableObject {
         perform { $0.enter(digit: UInt8(digit)) }
     }
 
+    /// Clears the wrong digit in the selected cell (the core decides whether there is one).
+    func erase() {
+        perform { $0.erase() }
+    }
+
     func restart() {
         perform { $0.restart() }
     }

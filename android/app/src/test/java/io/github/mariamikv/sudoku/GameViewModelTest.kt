@@ -40,6 +40,7 @@ class GameViewModelTest {
     ) = GameSnapshot(
         cells = ByteArray(81).also { it[0] = tag.toByte() },
         givens = List(81) { false },
+        wrong = List(81) { false },
         selected = selected?.toUByte(),
         mistakes = mistakes.toUByte(),
         maxMistakes = 3u,
@@ -62,6 +63,7 @@ class GameViewModelTest {
         var next = snap()
         private fun record(call: String): GameSnapshot { calls += call; return next }
         override fun enter(digit: UByte) = record("enter($digit)")
+        override fun erase() = record("erase")
         override fun lastSaveError(): String? = null
         override fun newGame(difficulty: Difficulty) = record("newGame($difficulty)")
         override fun restart() = record("restart")
@@ -105,10 +107,11 @@ class GameViewModelTest {
         vm.select(40)
         vm.enter(5)
         vm.enter(7)
+        vm.erase()
         vm.restart()
         advanceUntilIdle()
         assertEquals(
-            listOf("snapshot", "select(40)", "enter(5)", "enter(7)", "restart"),
+            listOf("snapshot", "select(40)", "enter(5)", "enter(7)", "erase", "restart"),
             engine.calls,
         )
     }

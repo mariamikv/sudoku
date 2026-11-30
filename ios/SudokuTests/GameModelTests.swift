@@ -29,9 +29,10 @@ final class GameModelTests: XCTestCase {
         model.select(40)
         model.enter(5)
         model.enter(7)
+        model.erase()
         model.restart()
         await model.settle()
-        XCTAssertEqual(engine.calls, ["snapshot", "select(40)", "enter(5)", "enter(7)", "restart"])
+        XCTAssertEqual(engine.calls, ["snapshot", "select(40)", "enter(5)", "enter(7)", "erase", "restart"])
     }
 
     func testInvalidInputIsDropped() async {
@@ -161,6 +162,7 @@ func snap(
     return GameSnapshot(
         cells: cells,
         givens: Array(repeating: false, count: 81),
+        wrong: Array(repeating: false, count: 81),
         selected: selected,
         mistakes: mistakes,
         maxMistakes: 3,
@@ -202,6 +204,7 @@ final class FakeEngine: GameControllerProtocol, @unchecked Sendable {
     }
 
     func enter(digit: UInt8) -> GameSnapshot { record("enter(\(digit))") }
+    func erase() -> GameSnapshot { record("erase") }
     func lastSaveError() -> String? { nil }
     func newGame(difficulty: Difficulty) -> GameSnapshot { record("newGame(\(difficulty))") }
     func restart() -> GameSnapshot { record("restart") }

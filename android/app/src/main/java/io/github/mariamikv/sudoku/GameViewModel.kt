@@ -68,6 +68,9 @@ class GameViewModel(
         if (digit in 1..9) perform { enter(digit.toUByte()) }
     }
 
+    /** Clears the wrong digit in the selected cell (the core decides whether there is one). */
+    fun erase() = perform { erase() }
+
     fun restart() = perform { restart() }
 
     /** New Game was tapped in a popup: show the level sheet. Ignored unless the core offers New Game. */

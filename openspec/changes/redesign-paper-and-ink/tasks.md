@@ -11,7 +11,7 @@ against their specs.
 - [x] 1.6 `Game::open`: no file → `NoGame`; unreadable file → delete it, `NoGame`, `last_difficulty` from its hint else Medium. Tests for "First Launch and Corrupt Data", "Restore on Launch". Integration tests open through `tests/common::open_game` (starts Medium when there is no game). Until Home (4.1 / 5.1) both apps start a game at the last level when they receive `NoGame` at launch (view-model glue, tested)
 
 ## 2. FFI and bindings
-- [ ] 2.1 UniFFI: `GameStatus::NoGame`, `GameController.erase()`, `GameSnapshot.wrong`. Regenerate bindings (`scripts/gen-bindings.sh`), build Android native libs; bindings stay uncommitted. Android and iOS compile with the new status handled (temporary: `NoGame` shows the level sheet on today's screen until 4.x)
+- [x] 2.1 UniFFI: `GameStatus::NoGame`, `GameController.erase()`, `GameSnapshot.wrong`. Regenerate bindings (`scripts/gen-bindings.sh`), build Android native libs; bindings stay uncommitted. Android and iOS compile with the new status handled (temporary: `NoGame` shows the level sheet on today's screen until 4.x). `NoGame` landed in 1.4 and the temporary handling in 1.6 (a game starts at the last level). Here: `erase()` and `wrong`, `GameViewModel.erase()` / `GameModel.erase()` (forwarding, tested), fakes updated. Gradle regenerated the Kotlin bindings and built the native libs (`assembleDebug`); the Swift bindings are built in iOS CI
 
 ## 3. Visual foundation (both platforms)
 - [ ] 3.1 Android: `SudokuColors` tokens (light/dark) + custom `ColorScheme`; dynamic colour and `playerEntryColor` removed; JVM unit test for every contrast pair in design §7
