@@ -44,6 +44,7 @@ fun SudokuApp(viewModel: GameViewModel, navController: NavHostController = remem
                 onBack = { navController.popBackStack(HomeRoute, inclusive = false) },
                 onSelect = viewModel::select,
                 onDigit = viewModel::enter,
+                onErase = viewModel::erase,
                 onRestart = viewModel::restart,
                 onNewGame = viewModel::openLevelSheet,
             )

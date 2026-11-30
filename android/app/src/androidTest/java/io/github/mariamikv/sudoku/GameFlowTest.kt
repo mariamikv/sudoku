@@ -11,6 +11,10 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.input.key.Key
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,6 +22,7 @@ import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +54,39 @@ class GameFlowTest {
     }
 
     /**
+     * game-screen "Board Rendering" and "Mistakes Indicator": a wrong digit
+     * stays in its cell and reads "incorrect"; the pill counts it; arrow keys
+     * move the selection when the board has keyboard focus.
+     */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun wrongDigitStaysAndArrowKeysMoveTheSelection() {
+        var cell = -1
+        while (cell < 0) {
+            val i = (0 until 81).first { compose.isEmptyCell(it) }
+            compose.onNodeWithTag("cell_$i").performClick()
+            for (d in 1..9) {
+                compose.onNodeWithTag("digit_$d").performClick()
+                compose.waitUntil(TIMEOUT) { !compose.isEmptyCell(i) || compose.mistakesText() != "Mistakes: 0 of 3" }
+                if (compose.mistakesText() == "Mistakes: 1 of 3") { cell = i; break }
+                if (!compose.isEmptyCell(i)) break
+            }
+        }
+        assertTrue(compose.cellDescription(cell), compose.cellDescription(cell).contains(", incorrect"))
+        assertTrue(compose.cellDescription(cell).endsWith(", selected"))
+
+        val target = if (cell % 9 < 8) cell + 1 else cell - 1
+        compose.onNodeWithTag("board").requestFocus()
+        compose.onNodeWithTag("board").performKeyInput {
+            pressKey(if (cell % 9 < 8) Key.DirectionRight else Key.DirectionLeft)
+        }
+        compose.waitUntil(TIMEOUT) { compose.cellDescription(target).endsWith(", selected") }
+        // Leave the game with no mistakes for the next test.
+        compose.onNodeWithTag("restart").performClick()
+        compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
+    }
+
+    /**
      * app-shell "Home Actions" and "Navigation": Home → New Game → level →
      * game; back → Home offers Resume with the level and progress; Resume
      * opens the same board.
@@ -76,7 +114,7 @@ class GameFlowTest {
 
     @Test
     fun loseRestartLoseNewGame() {
-        assertEquals("Mistakes: 0/3", compose.mistakesText())
+        assertEquals("Mistakes: 0 of 3", compose.mistakesText())
         compose.onNodeWithTag("restart").assertIsDisplayed()
 
         compose.makeThreeMistakes()
@@ -91,7 +129,7 @@ class GameFlowTest {
         // Restart: same puzzle, no mistakes, no popup.
         val givensBefore = compose.givenCells()
         compose.onNodeWithTag("dialog_restart").performClick()
-        compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0/3" }
+        compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
         compose.waitUntilDoesNotExist(hasTestTag("game_over_dialog"), TIMEOUT)
         assertEquals(givensBefore, compose.givenCells())
 
@@ -102,7 +140,7 @@ class GameFlowTest {
         compose.onNodeWithTag("level_medium").performClick()
         compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
         compose.waitUntilDoesNotExist(hasTestTag("game_over_dialog"), TIMEOUT)
-        compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0/3" }
+        compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
         assertNotEquals(givensBefore, compose.givenCells())
     }
 
@@ -135,7 +173,7 @@ class GameFlowTest {
         compose.onNodeWithTag("level_hard").performClick()
         compose.waitUntilDoesNotExist(hasTestTag("won_dialog"), TIMEOUT)
         compose.waitUntil(TIMEOUT) { compose.difficultyText() == "Hard" }
-        assertEquals("Mistakes: 0/3", compose.mistakesText())
+        assertEquals("Mistakes: 0 of 3", compose.mistakesText())
 
         scenario.recreate()
         compose.waitUntilAtLeastOneExists(hasTestTag("cell_0"), TIMEOUT)
@@ -211,16 +249,16 @@ class GameFlowTest {
 
         fun ComposeTestRule.mistakesText(): String =
             onNodeWithTag("mistakes").fetchSemanticsNode()
-                .config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }.orEmpty()
+                .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
 
         fun ComposeTestRule.cellDescription(i: Int): String =
             onNodeWithTag("cell_$i", useUnmergedTree = true).fetchSemanticsNode()
                 .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
 
-        fun ComposeTestRule.isEmptyCell(i: Int) = cellDescription(i).endsWith("empty")
+        fun ComposeTestRule.isEmptyCell(i: Int) = cellDescription(i).contains(", empty")
 
         fun ComposeTestRule.givenCells(): List<String> =
-            (0 until 81).map { cellDescription(it) }.filter { it.endsWith("given") }
+            (0 until 81).map { cellDescription(it) }.filter { it.contains(", given") }.map { it.removeSuffix(", selected") }
 
         fun ComposeTestRule.digitEnabled(d: Int): Boolean =
             onNodeWithTag("digit_$d").fetchSemanticsNode()

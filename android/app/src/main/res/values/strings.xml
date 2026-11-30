@@ -14,7 +14,8 @@
     <string name="home_resume">Resume</string>
     <string name="home_resume_progress">%1$s · %2$d of 81 filled</string>
     <string name="home_resume_description">Resume %1$s game, %2$d of 81 cells filled</string>
-    <string name="mistakes">Mistakes: %1$d/%2$d</string>
+    <string name="mistakes_label">Mistakes: %1$d of %2$d</string>
+    <string name="mistakes_short">%1$d/%2$d</string>
     <string name="restart">Restart</string>
     <string name="new_game">New Game</string>
     <string name="game_over_title">Game over</string>
@@ -28,6 +29,9 @@
     <string name="cell_given">Row %1$d, column %2$d, %3$d, given</string>
     <string name="cell_filled">Row %1$d, column %2$d, %3$d</string>
     <string name="cell_empty">Row %1$d, column %2$d, empty</string>
+    <string name="cell_wrong">Row %1$d, column %2$d, %3$d, incorrect</string>
+    <string name="cell_selected">%1$s, selected</string>
+    <string name="board_label">Sudoku board, 9 by 9</string>
     <plurals name="digit_button">
         <item quantity="one">Enter %1$d, %2$d left</item>
         <item quantity="other">Enter %1$d, %2$d left</item>

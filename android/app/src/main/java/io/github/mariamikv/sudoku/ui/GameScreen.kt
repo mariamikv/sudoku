@@ -1,195 +1,232 @@
 package io.github.mariamikv.sudoku.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mariamikv.sudoku.GameUiState
-import io.github.mariamikv.sudoku.GameViewModel
 import io.github.mariamikv.sudoku.R
-import io.github.mariamikv.sudoku.core.Difficulty
 import io.github.mariamikv.sudoku.core.GameAction
 import io.github.mariamikv.sudoku.core.GameSnapshot
 import io.github.mariamikv.sudoku.core.GameStatus
-import io.github.mariamikv.sudoku.core.WrongEntry
-import kotlinx.coroutines.delay
+import io.github.mariamikv.sudoku.ui.theme.LocalSudokuColors
+import io.github.mariamikv.sudoku.ui.theme.Space
 
-/** How long a wrong digit stays visible in red. */
-private const val ERROR_FLASH_MS = 800L
-
+/**
+ * The game screen (game-screen spec, "Game Screen Layout"): header, board,
+ * then the number pad and actions. Portrait stacks them; landscape puts the
+ * board on one side.
+ */
 @Composable
 fun GameScreen(
     state: GameUiState,
     onBack: () -> Unit,
     onSelect: (Int) -> Unit,
     onDigit: (Int) -> Unit,
+    onErase: () -> Unit,
     onRestart: () -> Unit,
     onNewGame: () -> Unit,
 ) {
-    Scaffold { padding ->
+    val c = LocalSudokuColors.current
+    Surface(color = c.background, contentColor = c.textGiven, modifier = Modifier.fillMaxSize()) {
         val snapshot = state.snapshot
         if (snapshot == null) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            return@Scaffold
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            return@Surface
         }
-
-        val flash = rememberErrorFeedback(snapshot)
+        ErrorHaptics(snapshot)
         val playing = snapshot.status == GameStatus.PLAYING
         val inputEnabled = playing && !state.generating
 
-        val restartButton: @Composable (Modifier) -> Unit = { modifier ->
-            if (playing && GameAction.RESTART in snapshot.actions) {
-                OutlinedButton(
-                    onClick = onRestart,
-                    enabled = !state.generating,
-                    modifier = modifier.testTag("restart"),
-                ) { Text(stringResource(R.string.restart)) }
+        val controls: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+                NumberPad(snapshot.remaining, enabled = inputEnabled, onDigit = onDigit)
+                if (playing && GameAction.RESTART in snapshot.actions) {
+                    OutlinedButton(
+                        onClick = onRestart,
+                        enabled = !state.generating,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).testTag("restart"),
+                    ) { Text(stringResource(R.string.restart)) }
+                }
             }
         }
 
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            val board: @Composable (Modifier) -> Unit = { modifier ->
+                Board(
+                    snapshot = snapshot,
+                    enabled = inputEnabled,
+                    onSelect = onSelect,
+                    onDigit = onDigit,
+                    onErase = onErase,
+                    modifier = modifier,
+                )
+            }
             if (maxWidth > maxHeight && maxWidth >= 480.dp) {
-                // Landscape: the board on the left, the controls on the right.
-                val boardSize = minOf(maxHeight - 24.dp, maxWidth * 0.55f)
+                // Landscape: the board on one side, header and controls on the other.
+                val boardSize = minOf(maxHeight - 16.dp, maxWidth * 0.55f)
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                    Modifier.fillMaxSize().padding(Space.s2),
+                    horizontalArrangement = Arrangement.spacedBy(Space.s6, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Board(snapshot, flash, inputEnabled, onSelect, Modifier.size(boardSize))
+                    board(Modifier.size(boardSize))
                     Column(
-                        modifier = Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(Space.s3),
                     ) {
-                        Header(snapshot, mistakeFlash = flash != null, onBack = onBack)
-                        NumberPad(snapshot.remaining, enabled = inputEnabled, onDigit = onDigit)
-                        restartButton(Modifier.align(Alignment.CenterHorizontally))
+                        GameHeader(snapshot, onBack)
+                        controls(Modifier.fillMaxWidth())
                     }
                 }
             } else {
-                // Portrait: one column. The board is square, so cap the width so it also
-                // fits the height (split screen). The header, keypad and Restart need about 260 dp.
-                val columnWidth = minOf(520.dp, maxWidth, (maxHeight - 260.dp).coerceAtLeast(280.dp))
+                // Portrait: the board is square, so cap its side so the pad and
+                // buttons (about 300dp with the header) still fit the height.
+                val side = minOf(maxWidth - Space.s4, (maxHeight - 300.dp).coerceAtLeast(240.dp), 560.dp)
                 Column(
-                    modifier = Modifier
-                        .width(columnWidth)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Header(snapshot, mistakeFlash = flash != null, onBack = onBack)
-                    Board(snapshot, flash, enabled = inputEnabled, onSelect = onSelect)
-                    NumberPad(snapshot.remaining, enabled = inputEnabled, onDigit = onDigit)
-                    restartButton(Modifier.align(Alignment.CenterHorizontally))
+                    GameHeader(snapshot, onBack)
+                    Spacer(Modifier.height(Space.s3))
+                    board(Modifier.width(side))
+                    Spacer(Modifier.height(Space.s6))
+                    controls(Modifier.width(side).padding(horizontal = Space.s2).padding(bottom = Space.s4))
                 }
             }
+        }
 
-            if (state.generating) {
-                GeneratingOverlay()
-            } else if (!state.levelSheetVisible) {
-                EndOfGameDialog(snapshot, onRestart, onNewGame)
+        if (state.generating) {
+            GeneratingOverlay()
+        } else if (!state.levelSheetVisible) {
+            EndOfGameDialog(snapshot, onRestart, onNewGame)
+        }
+    }
+}
+
+/** Back to Home, the level as the title, and the mistakes pill (spec: "Mistakes Indicator"). */
+@Composable
+private fun GameHeader(snapshot: GameSnapshot, onBack: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Space.s2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
+                Icon(painterResource(R.drawable.ic_back), contentDescription = stringResource(R.string.home))
             }
+        }
+        Text(
+            difficultyLabel(snapshot.difficulty),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() }.testTag("difficulty"),
+        )
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            MistakesPill(snapshot.mistakes.toInt(), snapshot.maxMistakes.toInt())
         }
     }
 }
 
 @Composable
-private fun Header(snapshot: GameSnapshot, mistakeFlash: Boolean, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
-            androidx.compose.material3.Icon(
-                androidx.compose.ui.res.painterResource(R.drawable.ic_back),
-                contentDescription = stringResource(R.string.home),
-            )
-        }
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                difficultyLabel(snapshot.difficulty),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("difficulty"),
-            )
+fun MistakesPill(used: Int, limit: Int, modifier: Modifier = Modifier) {
+    val c = LocalSudokuColors.current
+    val label = stringResource(R.string.mistakes_label, used, limit)
+    Row(
+        modifier
+            .padding(end = Space.s2)
+            .heightIn(min = 32.dp)
+            .background(c.surface, RoundedCornerShape(16.dp))
+            .border(BorderStroke(1.dp, c.rule), RoundedCornerShape(16.dp))
+            .padding(horizontal = Space.s3)
+            .testTag("mistakes")
+            .clearAndSetSemantics {
+                contentDescription = label
+                liveRegion = LiveRegionMode.Polite
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.s2),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s1)) {
+            repeat(limit) { k ->
+                val dot = Modifier.size(8.dp)
+                Box(
+                    if (k < used) {
+                        dot.background(c.error, CircleShape)
+                    } else {
+                        dot.border(1.5.dp, c.boardLineThin, CircleShape)
+                    },
+                )
+            }
         }
         Text(
-            text = stringResource(
-                R.string.mistakes,
-                snapshot.mistakes.toInt(),
-                snapshot.maxMistakes.toInt(),
-            ),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (mistakeFlash) FontWeight.Bold else FontWeight.Normal,
-            color = if (mistakeFlash) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.testTag("mistakes"),
+            stringResource(R.string.mistakes_short, used, limit),
+            style = MaterialTheme.typography.titleSmall,
         )
     }
 }
 
-/**
- * Fires once per wrong entry (keyed on `errorSeq`): vibrates, then returns the
- * wrong digit for [ERROR_FLASH_MS] so the board can show it in red. The last
- * handled sequence is saved, so rotation or recreation doesn't fire it again.
- */
+/** Fires once per wrong entry (keyed on `errorSeq`); rotation doesn't fire it again. */
 @Composable
-private fun rememberErrorFeedback(snapshot: GameSnapshot): WrongEntry? {
+private fun ErrorHaptics(snapshot: GameSnapshot) {
     val view = LocalView.current
     var handledSeq by rememberSaveable { mutableLongStateOf(snapshot.errorSeq.toLong()) }
-    var flash by remember { mutableStateOf<WrongEntry?>(null) }
     val seq = snapshot.errorSeq.toLong()
-
     LaunchedEffect(seq) {
         if (seq == handledSeq) return@LaunchedEffect
         handledSeq = seq
-        val error = snapshot.lastError ?: return@LaunchedEffect
+        if (snapshot.lastError == null) return@LaunchedEffect
         if (snapshot.status == GameStatus.LOST) Haptics.gameOver(view) else Haptics.mistake(view)
-        flash = error
-        delay(ERROR_FLASH_MS)
-        flash = null
     }
-    return flash
 }
 
 @Composable
@@ -234,16 +271,14 @@ private fun EndOfGameDialog(snapshot: GameSnapshot, onRestart: () -> Unit, onNew
 
 @Composable
 private fun GeneratingOverlay() {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator()
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.generating), color = MaterialTheme.colorScheme.onSurface)
+    val c = LocalSudokuColors.current
+    Box(Modifier.fillMaxSize().background(c.scrim), contentAlignment = Alignment.Center) {
+        Surface(color = c.surface, contentColor = c.textGiven, shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.padding(Space.s6), horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = c.primary)
+                Spacer(Modifier.height(Space.s3))
+                Text(stringResource(R.string.generating), style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }
