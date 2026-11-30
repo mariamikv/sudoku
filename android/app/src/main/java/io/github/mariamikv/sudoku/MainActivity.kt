@@ -2,6 +2,7 @@ package io.github.mariamikv.sudoku
 
 import android.graphics.Color
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -10,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -32,7 +34,22 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Keep the splash screen until the save has been read, so Home appears complete.
+        splash.setKeepOnScreenCondition { viewModel.state.value.snapshot == null }
+        splash.setOnExitAnimationListener { provider ->
+            val reduceMotion = Settings.Global.getFloat(
+                contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+            ) == 0f
+            if (reduceMotion) {
+                provider.remove()
+                return@setOnExitAnimationListener
+            }
+            // Icon 1 → 0.85 and fade, 220 ms (design motion list, "Splash exit").
+            provider.iconView.animate().scaleX(0.85f).scaleY(0.85f).setDuration(220).start()
+            provider.view.animate().alpha(0f).setDuration(220).withEndAction { provider.remove() }.start()
+        }
         enableEdgeToEdge()
         setContent {
             val theme by settings.theme.collectAsStateWithLifecycle()

@@ -1,19 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A 3x3 grid with thick box borders; the centre cell is filled. -->
+<!--
+  App mark from the design's icon board: eight outlined cells and a filled
+  centre cell ("the selected cell"). The 100-unit mark is scaled by 0.72 so
+  its corners stay inside the 66dp safe circle of the 108dp adaptive icon.
+  Also the monochrome (themed icon) layer and the splash icon.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M48,48h12v12h-12z" />
+        android:strokeColor="#FFF6F1E7"
+        android:strokeWidth="3.240"
+        android:pathData="M34.200,31.680h6.480a2.520,2.520 0,0 1,2.520,2.520v6.480a2.520,2.520 0,0 1,-2.520,2.520h-6.480a2.520,2.520 0,0 1,-2.520,-2.520v-6.480a2.520,2.520 0,0 1,2.520,-2.520zM50.760,31.680h6.480a2.520,2.520 0,0 1,2.520,2.520v6.480a2.520,2.520 0,0 1,-2.520,2.520h-6.480a2.520,2.520 0,0 1,-2.520,-2.520v-6.480a2.520,2.520 0,0 1,2.520,-2.520zM67.320,31.680h6.480a2.520,2.520 0,0 1,2.520,2.520v6.480a2.520,2.520 0,0 1,-2.520,2.520h-6.480a2.520,2.520 0,0 1,-2.520,-2.520v-6.480a2.520,2.520 0,0 1,2.520,-2.520zM34.200,48.240h6.480a2.520,2.520 0,0 1,2.520,2.520v6.480a2.520,2.520 0,0 1,-2.520,2.520h-6.480a2.520,2.520 0,0 1,-2.520,-2.520v-6.480a2.520,2.520 0,0 1,2.520,-2.520zM67.320,48.240h6.480a2.520,2.520 0,0 1,2.520,2.520v6.480a2.520,2.520 0,0 1,-2.520,2.520h-6.480a2.520,2.520 0,0 1,-2.520,-2.520v-6.480a2.520,2.520 0,0 1,2.520,-2.520zM34.200,64.800h6.480a2.520,2.520 0,0 1,2.520,2.520v6.480a2.520,2.520 0,0 1,-2.520,2.520h-6.480a2.520,2.520 0,0 1,-2.520,-2.520v-6.480a2.520,2.520 0,0 1,2.520,-2.520zM50.760,64.800h6.480a2.520,2.520 0,0 1,2.520,2.520v6.480a2.520,2.520 0,0 1,-2.520,2.520h-6.480a2.520,2.520 0,0 1,-2.520,-2.520v-6.480a2.520,2.520 0,0 1,2.520,-2.520zM67.320,64.800h6.480a2.520,2.520 0,0 1,2.520,2.520v6.480a2.520,2.520 0,0 1,-2.520,2.520h-6.480a2.520,2.520 0,0 1,-2.520,-2.520v-6.480a2.520,2.520 0,0 1,2.520,-2.520z" />
     <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="3"
-        android:pathData="M36,36h36v36h-36z" />
-    <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="1.5"
-        android:pathData="M48,36v36M60,36v36M36,48h36M36,60h36" />
+        android:fillColor="#FFF6F1E7"
+        android:pathData="M50.220,46.620h7.560a3.600,3.600 0,0 1,3.600,3.600v7.560a3.600,3.600 0,0 1,-3.600,3.600h-7.560a3.600,3.600 0,0 1,-3.600,-3.600v-7.560a3.600,3.600 0,0 1,3.600,-3.600z" />
 </vector>
