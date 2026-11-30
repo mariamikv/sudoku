@@ -2,7 +2,8 @@
 //! and Restart / New Game availability.
 //!
 //! Spec: `openspec/changes/add-mvp-sudoku-game/specs/game-session/spec.md`,
-//! with levels from `openspec/changes/add-difficulty-levels/`.
+//! with levels from `openspec/changes/add-difficulty-levels/` and wrong digits
+//! that stay on the board from `openspec/changes/redesign-paper-and-ink/`.
 
 use crate::board::{Board, CELLS};
 use crate::generator::Puzzle;
@@ -64,6 +65,8 @@ pub struct GameSnapshot {
     pub cells: Vec<u8>,
     /// 81 flags, true = clue cell.
     pub givens: Vec<bool>,
+    /// 81 flags, true = the cell's digit is a wrong entry.
+    pub wrong: Vec<bool>,
     pub selected: Option<u8>,
     pub mistakes: u8,
     pub max_mistakes: u8,
@@ -99,6 +102,9 @@ pub struct Session {
     solution: [u8; CELLS],
     /// Correct player entries (0 where no entry or where a given is).
     entries: [u8; CELLS],
+    /// Wrong player digits still on the board (0 = none). A cell never holds
+    /// both an entry and a wrong digit.
+    wrong: [u8; CELLS],
     mistakes: u8,
     status: GameStatus,
     selected: Option<u8>,
@@ -123,6 +129,7 @@ impl Session {
             puzzle: givens,
             solution,
             entries: [0; CELLS],
+            wrong: [0; CELLS],
             mistakes: 0,
             status: if empty_left == 0 {
                 GameStatus::Won
@@ -185,6 +192,8 @@ impl Session {
             puzzle,
             solution,
             entries,
+            // Saved wrong digits arrive with save format v3 (task 1.5).
+            wrong: [0; CELLS],
             mistakes,
             status,
             selected: None,
@@ -233,13 +242,25 @@ impl Session {
         self.status.actions().contains(&action)
     }
 
-    /// Value shown at cell `i` (given or correct entry), 0 if empty.
+    /// Wrong digits still on the board (0 = none).
+    pub fn wrong(&self) -> &[u8; CELLS] {
+        &self.wrong
+    }
+
+    /// Value shown at cell `i` (given, correct entry or wrong digit), 0 if empty.
     pub fn value(&self, i: usize) -> u8 {
         if self.puzzle[i] != 0 {
             self.puzzle[i]
-        } else {
+        } else if self.entries[i] != 0 {
             self.entries[i]
+        } else {
+            self.wrong[i]
         }
+    }
+
+    /// Whether cell `i` holds a given or a correct entry, so it can't change.
+    fn is_locked(&self, i: usize) -> bool {
+        self.puzzle[i] != 0 || self.entries[i] != 0
     }
 
     /// Selects a cell. Returns false (and does nothing) if `index` >= 81.
@@ -259,19 +280,22 @@ impl Session {
         }
     }
 
-    /// Enters `digit` into cell `index`.
+    /// Enters `digit` into cell `index`. The cell may be empty or hold a wrong
+    /// digit; entering that same wrong digit again is ignored.
     pub fn enter_at(&mut self, index: u8, digit: u8) -> EnterOutcome {
         let i = usize::from(index);
         if self.status != GameStatus::Playing
             || i >= CELLS
             || !(1..=9).contains(&digit)
-            || self.value(i) != 0
+            || self.is_locked(i)
+            || self.wrong[i] == digit
         {
             return EnterOutcome::Ignored;
         }
 
         if self.solution[i] == digit {
             self.entries[i] = digit;
+            self.wrong[i] = 0;
             self.empty_left -= 1;
             self.last_error = None;
             if self.empty_left == 0 {
@@ -279,6 +303,7 @@ impl Session {
             }
             EnterOutcome::Correct
         } else {
+            self.wrong[i] = digit;
             self.mistakes += 1;
             self.last_error = Some(WrongEntry { index, digit });
             self.error_seq = self.error_seq.wrapping_add(1);
@@ -318,14 +343,17 @@ impl Session {
     /// Builds the UI snapshot.
     pub fn snapshot(&self) -> GameSnapshot {
         let cells: Vec<u8> = (0..CELLS).map(|i| self.value(i)).collect();
+        // Only givens and correct entries count as placed.
         let mut remaining = vec![9u8; 9];
-        for &v in &cells {
+        for i in 0..CELLS {
+            let v = self.puzzle[i].max(self.entries[i]);
             if v != 0 {
                 remaining[usize::from(v) - 1] -= 1;
             }
         }
         GameSnapshot {
             givens: self.puzzle.iter().map(|&v| v != 0).collect(),
+            wrong: self.wrong.iter().map(|&v| v != 0).collect(),
             cells,
             selected: self.selected,
             mistakes: self.mistakes,
@@ -420,51 +448,141 @@ mod tests {
         assert_eq!(s.mistakes(), 0);
     }
 
+    /// The `k`-th wrong digit (k = 1..=8) for cell `i`.
+    fn nth_wrong(s: &Session, i: u8, k: u8) -> u8 {
+        (s.solution[usize::from(i)] - 1 + k) % 9 + 1
+    }
+
     #[test]
-    fn wrong_entry_counts_and_leaves_cell_empty() {
+    fn wrong_entry_stays_in_the_cell_marked_wrong() {
         let mut s = session();
         let (i, d) = wrong_move(&s);
         s.select(i);
         assert_eq!(s.enter(d), EnterOutcome::Wrong);
-        assert_eq!(s.value(usize::from(i)), 0);
+        assert_eq!(s.value(usize::from(i)), d);
         let snap = s.snapshot();
+        assert_eq!(snap.cells[usize::from(i)], d);
+        assert!(snap.wrong[usize::from(i)]);
+        assert_eq!(snap.wrong.iter().filter(|&&w| w).count(), 1);
         assert_eq!(snap.mistakes, 1);
         assert_eq!(snap.last_error, Some(WrongEntry { index: i, digit: d }));
         assert_eq!(snap.error_seq, 1);
-        // Same wrong digit again still bumps the sequence.
+    }
+
+    #[test]
+    fn same_wrong_digit_again_is_ignored() {
+        let mut s = session();
+        let (i, d) = wrong_move(&s);
+        s.select(i);
         s.enter(d);
-        assert_eq!(s.snapshot().error_seq, 2);
+        let before = s.clone();
+        assert_eq!(s.enter(d), EnterOutcome::Ignored);
+        assert_eq!(s, before);
+        assert_eq!(s.snapshot().mistakes, 1);
+        assert_eq!(s.snapshot().error_seq, 1);
+    }
+
+    #[test]
+    fn another_wrong_digit_replaces_the_wrong_one() {
+        let mut s = session();
+        let (i, _) = wrong_move(&s);
+        s.select(i);
+        s.enter(nth_wrong(&s, i, 1));
+        let d2 = nth_wrong(&s, i, 2);
+        assert_eq!(s.enter(d2), EnterOutcome::Wrong);
+        let snap = s.snapshot();
+        assert_eq!(snap.cells[usize::from(i)], d2);
+        assert!(snap.wrong[usize::from(i)]);
+        assert_eq!(snap.mistakes, 2);
+        assert_eq!(snap.error_seq, 2, "one feedback per mistake");
+        assert_eq!(
+            snap.last_error,
+            Some(WrongEntry {
+                index: i,
+                digit: d2
+            })
+        );
+    }
+
+    #[test]
+    fn correct_digit_over_a_wrong_one() {
+        let mut s = session();
+        let (i, d) = wrong_move(&s);
+        s.select(i);
+        s.enter(d);
+        let right = s.solution[usize::from(i)];
+        assert_eq!(s.enter(right), EnterOutcome::Correct);
+        let snap = s.snapshot();
+        assert_eq!(snap.cells[usize::from(i)], right);
+        assert!(!snap.wrong[usize::from(i)]);
+        assert_eq!(snap.mistakes, 1);
+        // Locked now.
+        assert_eq!(s.enter(d), EnterOutcome::Ignored);
     }
 
     #[test]
     fn third_mistake_loses() {
         let mut s = session();
-        let (i, d) = wrong_move(&s);
+        let (i, _) = wrong_move(&s);
         s.select(i);
-        s.enter(d);
-        s.enter(d);
+        s.enter(nth_wrong(&s, i, 1));
+        s.enter(nth_wrong(&s, i, 2));
         assert_eq!(s.status(), GameStatus::Playing);
-        s.enter(d);
+        let d3 = nth_wrong(&s, i, 3);
+        s.enter(d3);
         assert_eq!(s.status(), GameStatus::Lost);
         assert_eq!(s.mistakes(), 3);
         assert_eq!(
             s.snapshot().actions,
             vec![GameAction::Restart, GameAction::NewGame]
         );
+        // The wrong digit stays visible.
+        let snap = s.snapshot();
+        assert_eq!(snap.cells[usize::from(i)], d3);
+        assert!(snap.wrong[usize::from(i)]);
         // Board is locked.
         assert_eq!(s.enter_at(2, 4), EnterOutcome::Ignored);
+    }
+
+    #[test]
+    fn wrong_digit_blocks_the_win() {
+        let mut s = session();
+        let (last, d) = wrong_move(&s);
+        for i in 0..CELLS {
+            if s.value(i) == 0 && i != usize::from(last) {
+                assert_eq!(s.enter_at(i as u8, s.solution[i]), EnterOutcome::Correct);
+            }
+        }
+        assert_eq!(s.enter_at(last, d), EnterOutcome::Wrong);
+        assert!(s.snapshot().cells.iter().all(|&v| v != 0));
+        assert_eq!(s.status(), GameStatus::Playing);
+        let right = s.solution[usize::from(last)];
+        assert_eq!(s.enter_at(last, right), EnterOutcome::Correct);
+        assert_eq!(s.status(), GameStatus::Won);
+    }
+
+    #[test]
+    fn wrong_digits_do_not_count_as_placed() {
+        let mut s = session();
+        let (i, d) = wrong_move(&s);
+        let before = s.snapshot().remaining[usize::from(d) - 1];
+        s.enter_at(i, d);
+        assert_eq!(s.snapshot().remaining[usize::from(d) - 1], before);
     }
 
     #[test]
     fn restart_after_losing_resets_same_puzzle() {
         let mut s = session();
         s.enter_at(2, 4);
-        let (i, d) = wrong_move(&s);
-        for _ in 0..3 {
-            s.enter_at(i, d);
+        let (i, _) = wrong_move(&s);
+        for k in 1..=3 {
+            s.enter_at(i, nth_wrong(&s, i, k));
         }
+        assert_eq!(s.status(), GameStatus::Lost);
         assert!(s.restart());
         assert_eq!(s.status(), GameStatus::Playing);
+        assert_eq!(s.snapshot().wrong, vec![false; CELLS]);
+        assert_eq!(s.value(usize::from(i)), 0);
         assert_eq!(s.mistakes(), 0);
         assert_eq!(s.entries, [0; CELLS]);
         assert_eq!(s.puzzle, puzzle().givens);
@@ -476,12 +594,15 @@ mod tests {
     fn restart_during_play() {
         let mut s = session();
         s.enter_at(2, 4);
-        let (i, d) = wrong_move(&s);
-        s.enter_at(i, d);
-        s.enter_at(i, d);
+        let (i, _) = wrong_move(&s);
+        s.enter_at(i, nth_wrong(&s, i, 1));
+        s.enter_at(i, nth_wrong(&s, i, 2));
+        assert_eq!(s.mistakes(), 2);
         assert!(s.restart());
         assert_eq!(s.mistakes(), 0);
         assert_eq!(s.value(2), 0);
+        assert_eq!(s.value(usize::from(i)), 0);
+        assert_eq!(s.snapshot().wrong, vec![false; CELLS]);
     }
 
     #[test]
@@ -516,10 +637,11 @@ mod tests {
         assert_eq!(s.mistakes(), 0);
         assert_eq!(s.puzzle, next.givens);
 
-        let (i, d) = wrong_move(&s);
-        for _ in 0..3 {
-            s.enter_at(i, d);
+        let (i, _) = wrong_move(&s);
+        for k in 1..=3 {
+            s.enter_at(i, nth_wrong(&s, i, k));
         }
+        assert_eq!(s.status(), GameStatus::Lost);
         assert!(s.start_new(crate::generator::generate_seeded(
             crate::grader::Difficulty::Medium,
             10

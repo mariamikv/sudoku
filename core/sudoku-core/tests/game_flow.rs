@@ -11,11 +11,20 @@ fn correct_digit(game: &Game, i: u8) -> u8 {
 }
 
 fn wrong_digit(game: &Game, i: u8) -> u8 {
-    let d = correct_digit(game, i);
-    if d == 9 {
-        1
-    } else {
-        d + 1
+    nth_wrong_digit(game, i, 1)
+}
+
+/// The `k`-th wrong digit (k = 1..=8) for cell `i`. Entering the same wrong
+/// digit twice counts only once, so losing needs three different ones.
+fn nth_wrong_digit(game: &Game, i: u8, k: u8) -> u8 {
+    (correct_digit(game, i) - 1 + k) % 9 + 1
+}
+
+/// Makes three different mistakes in cell `i`.
+fn three_mistakes(game: &mut Game, i: u8) {
+    game.select(i);
+    for k in 1..=3 {
+        game.enter(nth_wrong_digit(game, i, k));
     }
 }
 
@@ -58,7 +67,15 @@ fn reopen_restores_progress() {
         game.select(i);
         game.enter(wrong_digit(&game, i));
         let s = game.snapshot();
-        (s.cells, s.mistakes)
+        // Wrong digits are saved from format v3 on (redesign task 1.5); until
+        // then compare givens and correct digits only.
+        let placed: Vec<u8> = s
+            .cells
+            .iter()
+            .zip(&s.wrong)
+            .map(|(&v, &w)| if w { 0 } else { v })
+            .collect();
+        (placed, s.mistakes)
     }; // "app closed"
 
     let game = Game::open_seeded(dir.path(), 999);
@@ -75,10 +92,7 @@ fn reopen_after_losing_shows_lost() {
     {
         let mut game = Game::open_seeded(dir.path(), 3);
         let i = first_empty(&game);
-        game.select(i);
-        for _ in 0..3 {
-            game.enter(wrong_digit(&game, i));
-        }
+        three_mistakes(&mut game, i);
         assert_eq!(game.snapshot().status, GameStatus::Lost);
     }
     let game = Game::open_seeded(dir.path(), 4);
@@ -148,10 +162,7 @@ fn corrupt_save_starts_new_game_and_overwrites() {
 
 fn lose(game: &mut Game) {
     let i = first_empty(game);
-    game.select(i);
-    for _ in 0..3 {
-        game.enter(wrong_digit(game, i));
-    }
+    three_mistakes(game, i);
     assert_eq!(game.snapshot().status, GameStatus::Lost);
 }
 
