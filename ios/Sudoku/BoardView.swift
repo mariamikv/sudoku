@@ -54,7 +54,7 @@ struct BoardView: View {
         let fill: Color = look.selected ? Palette.selection.color
             : look.peer ? Palette.peer.color : Color.clear
         return Button {
-            onSelect(i)
+            if enabled { onSelect(i) }
         } label: {
             ZStack {
                 fill
@@ -84,7 +84,8 @@ struct BoardView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!enabled)
+        // Not .disabled: that would dim the finished board; the board just ignores taps.
+        .allowsHitTesting(enabled)
         .accessibilityIdentifier("cell_\(i)")
         .accessibilityLabel(label(look, row: row, col: col))
         .accessibilityAddTraits(look.selected ? .isSelected : [])

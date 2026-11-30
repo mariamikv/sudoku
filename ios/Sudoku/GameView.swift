@@ -163,7 +163,7 @@ struct GameHeader: View {
                 .accessibilityIdentifier("difficulty")
             HStack {
                 Button(action: onBack) {
-                    Image(systemName: "chevron.left")
+                    Image(systemName: "chevron.backward")
                         .font(.system(size: 20, weight: .semibold))
                         .frame(width: 48, height: 48)
                 }

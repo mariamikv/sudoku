@@ -10,7 +10,7 @@ struct PrivacyView: View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: onBack) {
                 HStack(spacing: Space.s1) {
-                    Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold))
+                    Image(systemName: "chevron.backward").font(.system(size: 18, weight: .semibold))
                     Text("Home").font(SudokuType.body)
                 }
                 .frame(minHeight: 48)
