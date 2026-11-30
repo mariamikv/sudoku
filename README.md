@@ -16,7 +16,11 @@ level is the hardest technique a person needs.
 |---|---|---|---|
 | ![Home with Resume](docs/screenshots/android-home.png) | ![Game with a wrong digit and the 6s highlighted](docs/screenshots/android-game.png) | ![Level sheet warning that a new game replaces the saved one](docs/screenshots/android-level-sheet.png) | ![Out of mistakes card](docs/screenshots/android-out-of-mistakes.png) |
 
-Android screenshots ("paper and ink" design). The iOS app shares the design.
+| iOS: game | iOS: solved | iOS: iPhone SE, dark | iOS: Settings, dark |
+|---|---|---|---|
+| ![iOS game with a wrong digit](docs/screenshots/ios-game.png) | ![iOS Solved card](docs/screenshots/ios-solved.png) | ![iOS dark mode on iPhone SE](docs/screenshots/ios-dark-se.png) | ![iOS Settings sheet in dark mode](docs/screenshots/ios-settings-dark.png) |
+
+Top row: Android (Pixel emulator). Bottom row: iOS simulator screenshots from CI.
 
 ## Features
 
