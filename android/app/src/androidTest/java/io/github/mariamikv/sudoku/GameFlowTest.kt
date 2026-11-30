@@ -87,6 +87,59 @@ class GameFlowTest {
     }
 
     /**
+     * game-screen "Number Pad", "Completed Digit Key" and "Game Actions During
+     * Play": keys read "Enter d, n left"; Erase clears a wrong digit; a digit
+     * with nothing left reads "d, all placed" and does nothing; Restart and
+     * New Game are both shown while playing.
+     */
+    @Test
+    fun padCountsEraseAndPlayActions() {
+        compose.onNodeWithTag("restart").assertIsDisplayed()
+        compose.onNodeWithTag("new_game").assertIsDisplayed()
+        compose.onNodeWithTag("erase").assertIsDisplayed()
+        val board = compose.readBoard()
+        for (d in 1..9) {
+            val left = 9 - board.count { it == d }
+            assertEquals("Enter $d, $left left", compose.keyDescription(d))
+        }
+
+        // Erase: leave a wrong digit, then erase it.
+        var cell = -1
+        while (cell < 0) {
+            val i = (0 until 81).first { compose.isEmptyCell(it) }
+            compose.onNodeWithTag("cell_$i").performClick()
+            for (d in 1..9) {
+                compose.onNodeWithTag("digit_$d").performClick()
+                compose.waitUntil(TIMEOUT) { !compose.isEmptyCell(i) }
+                if (compose.cellDescription(i).contains(", incorrect")) { cell = i; break }
+                break // a correct digit locked the cell: try the next empty one
+            }
+        }
+        compose.onNodeWithTag("erase").performClick()
+        compose.waitUntil(TIMEOUT) { compose.isEmptyCell(cell) }
+        assertEquals("Mistakes: 1 of 3", compose.mistakesText())
+
+        // Fill every 1 correctly: its key turns completed and does nothing.
+        val solution = compose.readBoard().copyOf().also { check(solve(it)) }
+        for (i in 0 until 81) {
+            if (solution[i] != 1 || !compose.isEmptyCell(i)) continue
+            compose.onNodeWithTag("cell_$i").performClick()
+            compose.onNodeWithTag("digit_1").performClick()
+            compose.waitUntil(TIMEOUT) { !compose.isEmptyCell(i) }
+        }
+        compose.waitUntil(TIMEOUT) { compose.keyDescription(1) == "1, all placed" }
+        val empty = (0 until 81).first { compose.isEmptyCell(it) }
+        compose.onNodeWithTag("cell_$empty").performClick()
+        compose.onNodeWithTag("digit_1").performClick()
+        compose.waitForIdle()
+        assertTrue(compose.isEmptyCell(empty))
+        assertEquals("Mistakes: 1 of 3", compose.mistakesText())
+
+        compose.onNodeWithTag("restart").performClick()
+        compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
+    }
+
+    /**
      * app-shell "Home Actions" and "Navigation": Home → New Game → level →
      * game; back → Home offers Resume with the level and progress; Resume
      * opens the same board.
@@ -190,6 +243,7 @@ class GameFlowTest {
             waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
             onNodeWithTag("level_$level").performClick()
             waitUntilAtLeastOneExists(hasTestTag("cell_0"), TIMEOUT)
+            waitUntilDoesNotExist(hasTestTag("generating"), TIMEOUT)
             waitUntil(TIMEOUT) { mistakesText().startsWith("Mistakes: 0") }
         }
 
@@ -253,6 +307,10 @@ class GameFlowTest {
 
         fun ComposeTestRule.cellDescription(i: Int): String =
             onNodeWithTag("cell_$i", useUnmergedTree = true).fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
+
+        fun ComposeTestRule.keyDescription(d: Int): String =
+            onNodeWithTag("digit_$d").fetchSemanticsNode()
                 .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
 
         fun ComposeTestRule.isEmptyCell(i: Int) = cellDescription(i).contains(", empty")

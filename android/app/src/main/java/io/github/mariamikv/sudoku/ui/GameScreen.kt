@@ -32,13 +32,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -58,6 +63,8 @@ import io.github.mariamikv.sudoku.R
 import io.github.mariamikv.sudoku.core.GameAction
 import io.github.mariamikv.sudoku.core.GameSnapshot
 import io.github.mariamikv.sudoku.core.GameStatus
+import io.github.mariamikv.sudoku.ui.components.TextAction
+import io.github.mariamikv.sudoku.ui.components.TonalButton
 import io.github.mariamikv.sudoku.ui.theme.LocalSudokuColors
 import io.github.mariamikv.sudoku.ui.theme.Space
 
@@ -83,19 +90,32 @@ fun GameScreen(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Surface
         }
-        ErrorHaptics(snapshot)
+        val shake = rememberWrongEntryFeedback(snapshot)
         val playing = snapshot.status == GameStatus.PLAYING
         val inputEnabled = playing && !state.generating
 
         val controls: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                NumberPad(snapshot.remaining, enabled = inputEnabled, onDigit = onDigit)
-                if (playing && GameAction.RESTART in snapshot.actions) {
-                    OutlinedButton(
-                        onClick = onRestart,
-                        enabled = !state.generating,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).testTag("restart"),
-                    ) { Text(stringResource(R.string.restart)) }
+                NumberPad(snapshot.remaining, enabled = inputEnabled, onDigit = onDigit, onErase = onErase)
+                if (playing) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
+                        if (GameAction.RESTART in snapshot.actions) {
+                            TextAction(
+                                stringResource(R.string.restart),
+                                onClick = onRestart,
+                                enabled = !state.generating,
+                                modifier = Modifier.weight(1f).testTag("restart"),
+                            )
+                        }
+                        if (GameAction.NEW_GAME in snapshot.actions) {
+                            TonalButton(
+                                stringResource(R.string.new_game),
+                                onClick = onNewGame,
+                                enabled = !state.generating,
+                                modifier = Modifier.weight(1f).testTag("new_game"),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -109,6 +129,8 @@ fun GameScreen(
                     onDigit = onDigit,
                     onErase = onErase,
                     modifier = modifier,
+                    shakeCell = shake.cell,
+                    shakeOffset = shake.offset,
                 )
             }
             if (maxWidth > maxHeight && maxWidth >= 480.dp) {
@@ -215,18 +237,49 @@ fun MistakesPill(used: Int, limit: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** Fires once per wrong entry (keyed on `errorSeq`); rotation doesn't fire it again. */
+/** The cell to shake and its horizontal offset in px (read during layout, so no recomposition). */
+class Shake(val cell: Int?, val offset: () -> Float)
+
+/**
+ * game-screen "Wrong Entry Feedback": once per wrong entry (keyed on
+ * `errorSeq`, so rotation doesn't repeat it) a haptic, the announcement
+ * "<digit> entered. Incorrect." and a 2x shake of the cell (240 ms), skipped
+ * with reduced motion. The wrong digit itself stays drawn by the board.
+ */
 @Composable
-private fun ErrorHaptics(snapshot: GameSnapshot) {
+private fun rememberWrongEntryFeedback(snapshot: GameSnapshot): Shake {
     val view = LocalView.current
+    val reduceMotion = rememberReduceMotion()
+    val density = LocalDensity.current
+    val announcement = snapshot.lastError?.let { stringResource(R.string.wrong_announcement, it.digit.toInt()) }
     var handledSeq by rememberSaveable { mutableLongStateOf(snapshot.errorSeq.toLong()) }
+    val offset = remember { Animatable(0f) }
+    var cell by remember { mutableStateOf<Int?>(null) }
     val seq = snapshot.errorSeq.toLong()
     LaunchedEffect(seq) {
         if (seq == handledSeq) return@LaunchedEffect
         handledSeq = seq
-        if (snapshot.lastError == null) return@LaunchedEffect
+        val error = snapshot.lastError ?: return@LaunchedEffect
         if (snapshot.status == GameStatus.LOST) Haptics.gameOver(view) else Haptics.mistake(view)
+        @Suppress("DEPRECATION") // still the way to send a one-off announcement
+        announcement?.let(view::announceForAccessibility)
+        if (reduceMotion) return@LaunchedEffect
+        cell = error.index.toInt()
+        val px = with(density) { 6.dp.toPx() }
+        offset.snapTo(0f)
+        offset.animateTo(
+            0f,
+            keyframes {
+                durationMillis = 240
+                -px at 30
+                px at 90
+                -px * 0.6f at 150
+                px * 0.6f at 200
+            },
+        )
+        cell = null
     }
+    return Shake(cell) { offset.value }
 }
 
 @Composable
@@ -272,7 +325,7 @@ private fun EndOfGameDialog(snapshot: GameSnapshot, onRestart: () -> Unit, onNew
 @Composable
 private fun GeneratingOverlay() {
     val c = LocalSudokuColors.current
-    Box(Modifier.fillMaxSize().background(c.scrim), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(c.scrim).testTag("generating"), contentAlignment = Alignment.Center) {
         Surface(color = c.surface, contentColor = c.textGiven, shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(Space.s6), horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(color = c.primary)

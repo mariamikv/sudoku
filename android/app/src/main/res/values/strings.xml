@@ -32,8 +32,9 @@
     <string name="cell_wrong">Row %1$d, column %2$d, %3$d, incorrect</string>
     <string name="cell_selected">%1$s, selected</string>
     <string name="board_label">Sudoku board, 9 by 9</string>
-    <plurals name="digit_button">
-        <item quantity="one">Enter %1$d, %2$d left</item>
-        <item quantity="other">Enter %1$d, %2$d left</item>
-    </plurals>
+    <string name="key_digit">Enter %1$d, %2$d left</string>
+    <string name="key_done">%1$d, all placed</string>
+    <string name="key_left">%1$d left</string>
+    <string name="erase">Erase</string>
+    <string name="wrong_announcement">%1$d entered. Incorrect.</string>
 </resources>

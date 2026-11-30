@@ -1,72 +1,159 @@
 package io.github.mariamikv.sudoku.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.mariamikv.sudoku.R
+import io.github.mariamikv.sudoku.ui.theme.LocalSudokuColors
+import io.github.mariamikv.sudoku.ui.theme.Radius
+import io.github.mariamikv.sudoku.ui.theme.Space
+import io.github.mariamikv.sudoku.ui.theme.SudokuType
 
-/** Digits 1–9. Each key shows how many of that digit are still missing and is disabled at 0. */
+/**
+ * The number pad (game-screen spec, "Number Pad"): 1–5 on the first row, 6–9
+ * and Erase on the second. Each key shows how many more of its digit are
+ * needed. A digit with none left shows the completed state and does nothing
+ * (it stays focusable). Never mirrored in right-to-left layouts.
+ */
 @Composable
 fun NumberPad(
     remaining: ByteArray,
     enabled: Boolean,
     onDigit: (Int) -> Unit,
+    onErase: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        for (d in 1..9) {
-            val left = remaining[d - 1].toInt()
-            val keyEnabled = enabled && left > 0
-            val description = pluralStringResource(R.plurals.digit_button, left, d, left)
-            Surface(
-                onClick = { onDigit(d) },
-                enabled = keyEnabled,
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(64.dp)
-                    .alpha(if (keyEnabled) 1f else 0.38f)
-                    .semantics { contentDescription = description }
-                    .testTag("digit_$d"),
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(vertical = 6.dp),
-                ) {
-                    Text(
-                        text = d.toString(),
-                        fontSize = 26.sp,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    Text(
-                        text = left.toString(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
-                    )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+            for (row in 0 until 2) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s2)) {
+                    for (col in 0 until 5) {
+                        val d = row * 5 + col + 1
+                        val keyModifier = Modifier.weight(1f)
+                        if (d <= 9) {
+                            DigitKey(d, remaining[d - 1].toInt(), enabled, { onDigit(d) }, keyModifier)
+                        } else {
+                            EraseKey(enabled, onErase, keyModifier)
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DigitKey(digit: Int, left: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val c = LocalSudokuColors.current
+    val done = left == 0
+    val description = if (done) {
+        stringResource(R.string.key_done, digit)
+    } else {
+        stringResource(R.string.key_digit, digit, left)
+    }
+    val dashColor = c.boardLineThin
+    Surface(
+        onClick = { if (!done) onClick() },
+        enabled = enabled,
+        shape = RoundedCornerShape(Radius.key),
+        color = if (done) c.background else c.surface,
+        contentColor = if (done) c.textMuted else c.textGiven,
+        border = if (done) null else BorderStroke(1.dp, c.rule),
+        modifier = modifier
+            .heightIn(min = 60.dp)
+            .then(
+                if (done) {
+                    Modifier.drawWithContent {
+                        drawContent()
+                        val w = 1.5.dp.toPx()
+                        drawRoundRect(
+                            dashColor,
+                            topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
+                            size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                            cornerRadius = CornerRadius(Radius.key.toPx()),
+                            style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            )
+            .testTag("digit_$digit")
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                if (enabled) onClick { if (!done) onClick(); true }
+            },
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+        ) {
+            Text(digit.toString(), style = SudokuType.padDigit)
+            if (done) {
+                Icon(
+                    painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    tint = c.textMuted,
+                    modifier = Modifier.size(14.dp),
+                )
+            } else {
+                Text(
+                    stringResource(R.string.key_left, left),
+                    style = SudokuType.padCount,
+                    color = c.textMuted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EraseKey(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val c = LocalSudokuColors.current
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(Radius.key),
+        color = c.surface,
+        contentColor = c.primary,
+        border = BorderStroke(1.dp, c.rule),
+        modifier = modifier.heightIn(min = 60.dp).testTag("erase"),
+    ) {
+        Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                stringResource(R.string.erase),
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = SudokuType.padCount.fontSize * 1.25f),
+            )
         }
     }
 }
