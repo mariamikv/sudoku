@@ -88,7 +88,8 @@ impl Game {
     }
 
     /// Generates a new puzzle at `difficulty` (a few ms; Hard may take up to
-    /// ~300 ms on a slow phone, so call off the UI thread). No-op while playing.
+    /// ~300 ms on a slow phone, so call off the UI thread). Replaces the current
+    /// game in every status, including a game in progress.
     pub fn new_game(&mut self, difficulty: Difficulty) -> GameSnapshot {
         if self.session.can(GameAction::NewGame) {
             let puzzle = generate(difficulty, &mut self.rng);

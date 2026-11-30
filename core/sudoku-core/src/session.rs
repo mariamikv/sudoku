@@ -30,10 +30,11 @@ pub enum GameAction {
 
 impl GameStatus {
     /// Actions available in this status:
-    /// Playing → Restart; Lost → Restart + New Game; Won → New Game.
+    /// Playing → Restart + New Game; Lost → Restart + New Game; Won → New Game.
+    /// The apps confirm a New Game during play themselves (level sheet warning).
     pub fn actions(self) -> &'static [GameAction] {
         match self {
-            Self::Playing => &[GameAction::Restart],
+            Self::Playing => &[GameAction::Restart, GameAction::NewGame],
             Self::Lost => &[GameAction::Restart, GameAction::NewGame],
             Self::Won => &[GameAction::NewGame],
         }
@@ -342,8 +343,9 @@ impl Session {
         true
     }
 
-    /// Replaces this game with `puzzle`. Returns false if New Game is not
-    /// available (i.e. still playing).
+    /// Replaces this game with `puzzle`. Available in every status, so this
+    /// returns true; the check stays so a future status without New Game is
+    /// covered.
     pub fn start_new(&mut self, puzzle: Puzzle) -> bool {
         if !self.can(GameAction::NewGame) {
             return false;
@@ -432,7 +434,7 @@ mod tests {
         assert_eq!(s.mistakes(), 0);
         let snap = s.snapshot();
         assert_eq!(snap.cells.iter().filter(|&&v| v != 0).count(), 30);
-        assert_eq!(snap.actions, vec![GameAction::Restart]);
+        assert_eq!(snap.actions, vec![GameAction::Restart, GameAction::NewGame]);
     }
 
     #[test]
@@ -684,14 +686,44 @@ mod tests {
     }
 
     #[test]
-    fn new_game_blocked_while_playing() {
+    fn new_game_replaces_a_game_in_progress() {
         let mut s = session();
         s.enter_at(2, 4);
+        let (i, d) = wrong_move(&s);
+        s.select(i);
+        s.enter(d);
+        assert_eq!(s.status(), GameStatus::Playing);
+        assert!(s.can(GameAction::NewGame));
+        let next = crate::generator::generate_seeded(crate::grader::Difficulty::Medium, 1);
+        assert!(s.start_new(next));
+        assert_eq!(s.puzzle, next.givens);
+        assert_eq!(s.entries, [0; CELLS]);
+        assert_eq!(s.snapshot().wrong, vec![false; CELLS]);
+        assert_eq!(s.mistakes(), 0);
+        assert_eq!(s.status(), GameStatus::Playing);
+        assert_eq!(s.selected(), None);
+        assert_eq!(s.snapshot().error_seq, 1, "sequence stays monotonic");
+    }
+
+    #[test]
+    fn actions_per_status() {
+        assert_eq!(
+            GameStatus::Playing.actions(),
+            &[GameAction::Restart, GameAction::NewGame]
+        );
+        assert_eq!(
+            GameStatus::Lost.actions(),
+            &[GameAction::Restart, GameAction::NewGame]
+        );
+        assert_eq!(GameStatus::Won.actions(), &[GameAction::NewGame]);
+    }
+
+    #[test]
+    fn restart_is_blocked_after_winning() {
+        let mut s = session();
+        fill_all(&mut s);
         let before = s.clone();
-        assert!(!s.start_new(crate::generator::generate_seeded(
-            crate::grader::Difficulty::Medium,
-            1
-        )));
+        assert!(!s.restart());
         assert_eq!(s, before);
     }
 
@@ -824,11 +856,11 @@ mod tests {
     }
 
     #[test]
-    fn new_game_blocked_while_playing_keeps_the_level() {
+    fn new_game_while_playing_switches_the_level() {
         let mut s = Session::new(puzzle_at(Difficulty::Easy));
-        assert!(!s.start_new(puzzle_at(Difficulty::Hard)));
-        assert_eq!(s.snapshot().difficulty, Difficulty::Easy);
-        assert_eq!(s.snapshot().last_difficulty, Difficulty::Easy);
+        assert!(s.start_new(puzzle_at(Difficulty::Hard)));
+        assert_eq!(s.snapshot().difficulty, Difficulty::Hard);
+        assert_eq!(s.snapshot().last_difficulty, Difficulty::Hard);
     }
 
     #[test]

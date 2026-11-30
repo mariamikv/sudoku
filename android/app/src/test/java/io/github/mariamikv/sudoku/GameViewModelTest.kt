@@ -45,7 +45,7 @@ class GameViewModelTest {
         maxMistakes = 3u,
         status = status,
         actions = when (status) {
-            GameStatus.PLAYING -> listOf(GameAction.RESTART)
+            GameStatus.PLAYING -> listOf(GameAction.RESTART, GameAction.NEW_GAME)
             GameStatus.LOST -> listOf(GameAction.RESTART, GameAction.NEW_GAME)
             GameStatus.WON -> listOf(GameAction.NEW_GAME)
         },
@@ -156,11 +156,12 @@ class GameViewModelTest {
     }
 
     @Test
-    fun levelSheetOpensOnlyWhenNewGameIsAvailable() = runTest(dispatcher) {
+    fun levelSheetOpensWhenTheCoreOffersNewGame() = runTest(dispatcher) {
         val engine = FakeEngine()
         val vm = viewModel(engine)
-        vm.openLevelSheet() // playing: New Game is not offered
-        assertFalse(vm.state.value.levelSheetVisible)
+        vm.openLevelSheet() // playing: New Game is offered (redesign-paper-and-ink)
+        assertTrue(vm.state.value.levelSheetVisible)
+        vm.dismissLevelSheet()
 
         engine.next = snap(status = GameStatus.LOST, mistakes = 3)
         vm.enter(4)

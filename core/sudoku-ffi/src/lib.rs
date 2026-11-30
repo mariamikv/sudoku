@@ -175,8 +175,8 @@ impl GameController {
         self.lock().restart().into()
     }
 
-    /// Starts a fresh puzzle at `difficulty`. Available only after the game
-    /// ends (lost or won); otherwise returns the current snapshot unchanged.
+    /// Starts a fresh puzzle at `difficulty`, replacing the current game in
+    /// every status (the apps confirm a replacement during play themselves).
     /// Takes a few ms (Hard: up to ~300 ms on a slow phone), so call it off
     /// the main thread.
     pub fn new_game(&self, difficulty: Difficulty) -> GameSnapshot {
@@ -206,7 +206,7 @@ mod tests {
         assert_eq!(s.remaining.len(), 9);
         assert_eq!(s.max_mistakes, 3);
         assert_eq!(s.status, GameStatus::Playing);
-        assert_eq!(s.actions, vec![GameAction::Restart]);
+        assert_eq!(s.actions, vec![GameAction::Restart, GameAction::NewGame]);
         assert_eq!(s.difficulty, Difficulty::Medium);
         assert_eq!(s.last_difficulty, Difficulty::Medium);
     }

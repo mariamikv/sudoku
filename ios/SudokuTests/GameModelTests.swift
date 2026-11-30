@@ -86,12 +86,13 @@ final class GameModelLevelTests: XCTestCase {
         XCTAssertEqual(model.lastDifficulty, .easy)
     }
 
-    func testLevelSheetOpensOnlyWhenNewGameIsAvailable() async {
+    func testLevelSheetOpensWhenTheCoreOffersNewGame() async {
         let engine = FakeEngine()
         let model = GameModel(makeEngine: { engine })
         await model.settle()
-        model.openLevelSheet() // playing: New Game is not offered
-        XCTAssertFalse(model.levelSheetVisible)
+        model.openLevelSheet() // playing: New Game is offered (redesign-paper-and-ink)
+        XCTAssertTrue(model.levelSheetVisible)
+        model.dismissLevelSheet()
 
         engine.next = snap(status: .lost, mistakes: 3)
         model.enter(4)
@@ -144,7 +145,7 @@ func snap(
     cells[0] = tag
     let actions: [GameAction]
     switch status {
-    case .playing: actions = [.restart]
+    case .playing: actions = [.restart, .newGame]
     case .lost: actions = [.restart, .newGame]
     case .won: actions = [.newGame]
     }

@@ -121,10 +121,6 @@ fn win_then_new_game_then_reopen() {
     let mut game = Game::open_seeded(dir.path(), 5);
     let first_puzzle = *game.session().puzzle();
 
-    // New Game is ignored while playing.
-    game.new_game(Difficulty::Medium);
-    assert_eq!(game.session().puzzle(), &first_puzzle);
-
     while game.snapshot().status == GameStatus::Playing {
         let i = first_empty(&game);
         game.select(i);
@@ -143,6 +139,41 @@ fn win_then_new_game_then_reopen() {
 
     let reopened = Game::open_seeded(dir.path(), 7);
     assert_eq!(reopened.session().puzzle(), game.session().puzzle());
+}
+
+#[test]
+fn new_game_during_play_replaces_the_game_and_is_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut game = Game::open_seeded(dir.path(), 12);
+    let first_puzzle = *game.session().puzzle();
+    for _ in 0..20 {
+        let i = first_empty(&game);
+        game.select(i);
+        game.enter(correct_digit(&game, i));
+    }
+    let i = first_empty(&game);
+    game.select(i);
+    game.enter(wrong_digit(&game, i));
+    assert_eq!(game.snapshot().status, GameStatus::Playing);
+
+    let s = game.new_game(Difficulty::Hard);
+    assert_eq!(s.status, GameStatus::Playing);
+    assert_eq!(s.mistakes, 0);
+    assert_eq!(s.difficulty, Difficulty::Hard);
+    assert!(s.wrong.iter().all(|&w| !w));
+    assert_eq!(
+        s.cells
+            .iter()
+            .zip(&s.givens)
+            .filter(|(&v, &g)| v != 0 && !g)
+            .count(),
+        0
+    );
+    assert_ne!(game.session().puzzle(), &first_puzzle);
+
+    let reopened = Game::open_seeded(dir.path(), 13);
+    assert_eq!(reopened.session().puzzle(), game.session().puzzle());
+    assert_eq!(reopened.snapshot().difficulty, Difficulty::Hard);
 }
 
 #[test]
@@ -204,17 +235,6 @@ fn new_game_at_each_level_after_losing() {
         assert_eq!(s.last_difficulty, d);
         assert_eq!(level_of(&game), Some(d), "{d:?}");
     }
-}
-
-#[test]
-fn new_game_level_is_ignored_while_playing() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut game = Game::open_seeded(dir.path(), 13);
-    let before = *game.session().puzzle();
-    let s = game.new_game(Difficulty::Hard);
-    assert_eq!(game.session().puzzle(), &before);
-    assert_eq!(s.difficulty, Difficulty::Medium);
-    assert_eq!(s.last_difficulty, Difficulty::Medium);
 }
 
 // ---- add-difficulty-levels task 3.3: levels survive relaunch ----

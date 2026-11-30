@@ -23,7 +23,7 @@ final class SudokuCoreLinkTests: XCTestCase {
         XCTAssertEqual(s.remaining.count, 9)
         XCTAssertEqual(s.maxMistakes, 3)
         XCTAssertEqual(s.status, .playing)
-        XCTAssertEqual(s.actions, [.restart])
+        XCTAssertEqual(s.actions, [.restart, .newGame])
         XCTAssertEqual(s.difficulty, .medium)
         XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("game.json").path))
     }
