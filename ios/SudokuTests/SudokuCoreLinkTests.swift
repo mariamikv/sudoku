@@ -15,9 +15,14 @@ final class SudokuCoreLinkTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    func testControllerOpensAFreshMediumGame() {
+    func testControllerOpensWithNoGameThenStartsAMediumGame() {
         let controller = GameController(storageDir: dir.path)
-        let s = controller.snapshot()
+        let first = controller.snapshot()
+        XCTAssertEqual(first.status, .noGame)
+        XCTAssertEqual(first.actions, [.newGame])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("game.json").path))
+
+        let s = controller.newGame(difficulty: .medium)
         XCTAssertEqual(s.cells.count, 81)
         XCTAssertEqual(s.givens.count, 81)
         XCTAssertEqual(s.remaining.count, 9)

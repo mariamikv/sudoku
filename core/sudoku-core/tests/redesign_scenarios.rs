@@ -10,6 +10,8 @@
 
 use std::fs;
 use std::path::Path;
+mod common;
+use common::open_game;
 use sudoku_core::{Difficulty, Game, GameStatus};
 
 /// A save written by the difficulty-levels app (format v2): a Hard game with
@@ -33,7 +35,7 @@ fn wrong_digit(game: &Game, i: u8) -> u8 {
 fn wrong_digit_survives_relaunch() {
     let dir = tempfile::tempdir().unwrap();
     let (i, d) = {
-        let mut game = Game::open_seeded(dir.path(), 31);
+        let mut game = open_game(dir.path(), 31);
         let i = first_empty(&game);
         let d = wrong_digit(&game, i);
         game.select(i);
@@ -41,7 +43,7 @@ fn wrong_digit_survives_relaunch() {
         (i, d)
     }; // "app killed"
 
-    let game = Game::open_seeded(dir.path(), 32);
+    let game = open_game(dir.path(), 32);
     let s = game.snapshot();
     assert_eq!(s.cells[usize::from(i)], d);
     assert!(s.wrong[usize::from(i)]);
@@ -52,14 +54,14 @@ fn wrong_digit_survives_relaunch() {
 fn erase_is_saved() {
     let dir = tempfile::tempdir().unwrap();
     let i = {
-        let mut game = Game::open_seeded(dir.path(), 33);
+        let mut game = open_game(dir.path(), 33);
         let i = first_empty(&game);
         game.select(i);
         game.enter(wrong_digit(&game, i));
         game.erase();
         i
     };
-    let s = Game::open_seeded(dir.path(), 34).snapshot();
+    let s = open_game(dir.path(), 34).snapshot();
     assert_eq!(s.cells[usize::from(i)], 0);
     assert!(!s.wrong[usize::from(i)]);
     assert_eq!(s.mistakes, 1);
@@ -69,7 +71,7 @@ fn erase_is_saved() {
 fn v2_save_from_fixture_loads_with_no_wrong_digits() {
     let dir = tempfile::tempdir().unwrap();
     write_save(dir.path(), V2_FIXTURE);
-    let game = Game::open_seeded(dir.path(), 35);
+    let game = open_game(dir.path(), 35);
     let s = game.snapshot();
     assert_eq!(s.status, GameStatus::Playing);
     assert_eq!(s.difficulty, Difficulty::Hard);
@@ -85,7 +87,7 @@ fn v1_and_v2_saves_are_rewritten_as_v3_after_a_move() {
     for fixture in [V1_FIXTURE, V2_FIXTURE] {
         let dir = tempfile::tempdir().unwrap();
         write_save(dir.path(), fixture);
-        let mut game = Game::open_seeded(dir.path(), 36);
+        let mut game = open_game(dir.path(), 36);
         let i = first_empty(&game);
         game.select(i);
         game.enter(wrong_digit(&game, i));

@@ -1,5 +1,7 @@
 //! End-to-end flows through `Game`, including "close and reopen the app".
 
+mod common;
+use common::open_game;
 use sudoku_core::{grade, Board, Difficulty, Game, GameAction, GameStatus};
 
 fn first_empty(game: &Game) -> u8 {
@@ -34,7 +36,7 @@ fn new_games_are_graded_medium() {
     // technique grader must agree.
     for seed in 0..5 {
         let dir = tempfile::tempdir().unwrap();
-        let game = Game::open_seeded(dir.path(), seed);
+        let game = open_game(dir.path(), seed);
         let board = Board::from_cells(game.session().puzzle()).unwrap();
         assert_eq!(
             grade(&board).difficulty,
@@ -45,10 +47,17 @@ fn new_games_are_graded_medium() {
 }
 
 #[test]
-fn first_launch_creates_save() {
+fn first_launch_has_no_game_and_writes_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let game = Game::open_seeded(dir.path(), 1);
-    assert_eq!(game.snapshot().status, GameStatus::Playing);
+    let s = game.snapshot();
+    assert_eq!(s.status, GameStatus::NoGame);
+    assert_eq!(s.actions, vec![GameAction::NewGame]);
+    assert!(!dir.path().join("game.json").exists());
+
+    // The first game is saved as soon as it starts.
+    let mut game = game;
+    game.new_game(Difficulty::Easy);
     assert!(dir.path().join("game.json").exists());
     assert!(game.last_save_error().is_none());
 }
@@ -57,7 +66,7 @@ fn first_launch_creates_save() {
 fn reopen_restores_progress() {
     let dir = tempfile::tempdir().unwrap();
     let (cells, mistakes) = {
-        let mut game = Game::open_seeded(dir.path(), 2);
+        let mut game = open_game(dir.path(), 2);
         for _ in 0..20 {
             let i = first_empty(&game);
             game.select(i);
@@ -70,7 +79,7 @@ fn reopen_restores_progress() {
         (s.cells, s.mistakes)
     }; // "app closed"
 
-    let game = Game::open_seeded(dir.path(), 999);
+    let game = open_game(dir.path(), 999);
     let s = game.snapshot();
     assert_eq!(s.cells, cells);
     assert_eq!(s.mistakes, mistakes);
@@ -81,7 +90,7 @@ fn reopen_restores_progress() {
 #[test]
 fn erase_clears_the_wrong_digit() {
     let dir = tempfile::tempdir().unwrap();
-    let mut game = Game::open_seeded(dir.path(), 11);
+    let mut game = open_game(dir.path(), 11);
     let i = first_empty(&game);
     game.select(i);
     game.enter(wrong_digit(&game, i));
@@ -96,12 +105,12 @@ fn erase_clears_the_wrong_digit() {
 fn reopen_after_losing_shows_lost() {
     let dir = tempfile::tempdir().unwrap();
     {
-        let mut game = Game::open_seeded(dir.path(), 3);
+        let mut game = open_game(dir.path(), 3);
         let i = first_empty(&game);
         three_mistakes(&mut game, i);
         assert_eq!(game.snapshot().status, GameStatus::Lost);
     }
-    let game = Game::open_seeded(dir.path(), 4);
+    let game = open_game(dir.path(), 4);
     let s = game.snapshot();
     assert_eq!(s.status, GameStatus::Lost);
     assert_eq!(s.actions, vec![GameAction::Restart, GameAction::NewGame]);
@@ -110,7 +119,7 @@ fn reopen_after_losing_shows_lost() {
 #[test]
 fn win_then_new_game_then_reopen() {
     let dir = tempfile::tempdir().unwrap();
-    let mut game = Game::open_seeded(dir.path(), 5);
+    let mut game = open_game(dir.path(), 5);
     let first_puzzle = *game.session().puzzle();
 
     while game.snapshot().status == GameStatus::Playing {
@@ -119,24 +128,21 @@ fn win_then_new_game_then_reopen() {
         game.enter(correct_digit(&game, i));
     }
     assert_eq!(game.snapshot().status, GameStatus::Won);
-    assert_eq!(
-        Game::open_seeded(dir.path(), 6).snapshot().status,
-        GameStatus::Won
-    );
+    assert_eq!(open_game(dir.path(), 6).snapshot().status, GameStatus::Won);
 
     let s = game.new_game(Difficulty::Medium);
     assert_eq!(s.status, GameStatus::Playing);
     assert_eq!(s.mistakes, 0);
     assert_ne!(game.session().puzzle(), &first_puzzle);
 
-    let reopened = Game::open_seeded(dir.path(), 7);
+    let reopened = open_game(dir.path(), 7);
     assert_eq!(reopened.session().puzzle(), game.session().puzzle());
 }
 
 #[test]
 fn new_game_during_play_replaces_the_game_and_is_saved() {
     let dir = tempfile::tempdir().unwrap();
-    let mut game = Game::open_seeded(dir.path(), 12);
+    let mut game = open_game(dir.path(), 12);
     let first_puzzle = *game.session().puzzle();
     for _ in 0..20 {
         let i = first_empty(&game);
@@ -163,7 +169,7 @@ fn new_game_during_play_replaces_the_game_and_is_saved() {
     );
     assert_ne!(game.session().puzzle(), &first_puzzle);
 
-    let reopened = Game::open_seeded(dir.path(), 13);
+    let reopened = open_game(dir.path(), 13);
     assert_eq!(reopened.session().puzzle(), game.session().puzzle());
     assert_eq!(reopened.snapshot().difficulty, Difficulty::Hard);
 }
@@ -171,7 +177,7 @@ fn new_game_during_play_replaces_the_game_and_is_saved() {
 #[test]
 fn restart_is_persisted() {
     let dir = tempfile::tempdir().unwrap();
-    let mut game = Game::open_seeded(dir.path(), 8);
+    let mut game = open_game(dir.path(), 8);
     let i = first_empty(&game);
     game.select(i);
     game.enter(correct_digit(&game, i));
@@ -180,19 +186,18 @@ fn restart_is_persisted() {
     game.enter(wrong_digit(&game, j));
     game.restart();
 
-    let s = Game::open_seeded(dir.path(), 9).snapshot();
+    let s = open_game(dir.path(), 9).snapshot();
     assert_eq!(s.mistakes, 0);
     assert_eq!(s.cells[usize::from(i)], 0);
 }
 
 #[test]
-fn corrupt_save_starts_new_game_and_overwrites() {
+fn corrupt_save_is_deleted_and_no_game_is_open() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("game.json"), b"garbage").unwrap();
     let game = Game::open_seeded(dir.path(), 10);
-    assert_eq!(game.snapshot().status, GameStatus::Playing);
-    let text = std::fs::read_to_string(dir.path().join("game.json")).unwrap();
-    assert!(text.contains("\"version\":3"));
+    assert_eq!(game.snapshot().status, GameStatus::NoGame);
+    assert!(!dir.path().join("game.json").exists());
 }
 
 // ---- add-difficulty-levels task 3.2: picking the level for a new game ----
@@ -208,9 +213,10 @@ fn level_of(game: &Game) -> Option<Difficulty> {
 }
 
 #[test]
-fn first_launch_is_medium() {
+fn first_launch_reports_medium() {
     let dir = tempfile::tempdir().unwrap();
     let s = Game::open_seeded(dir.path(), 11).snapshot();
+    assert_eq!(s.status, GameStatus::NoGame);
     assert_eq!(s.difficulty, Difficulty::Medium);
     assert_eq!(s.last_difficulty, Difficulty::Medium);
 }
@@ -219,7 +225,7 @@ fn first_launch_is_medium() {
 fn new_game_at_each_level_after_losing() {
     for d in [Difficulty::Easy, Difficulty::Medium, Difficulty::Hard] {
         let dir = tempfile::tempdir().unwrap();
-        let mut game = Game::open_seeded(dir.path(), 12);
+        let mut game = open_game(dir.path(), 12);
         lose(&mut game);
         let s = game.new_game(d);
         assert_eq!(s.status, GameStatus::Playing);
@@ -235,12 +241,12 @@ fn new_game_at_each_level_after_losing() {
 fn chosen_level_survives_relaunch() {
     let dir = tempfile::tempdir().unwrap();
     let puzzle = {
-        let mut game = Game::open_seeded(dir.path(), 14);
+        let mut game = open_game(dir.path(), 14);
         lose(&mut game);
         game.new_game(Difficulty::Hard);
         *game.session().puzzle()
     };
-    let reopened = Game::open_seeded(dir.path(), 15);
+    let reopened = open_game(dir.path(), 15);
     assert_eq!(reopened.session().puzzle(), &puzzle);
     let s = reopened.snapshot();
     assert_eq!(s.difficulty, Difficulty::Hard);
@@ -248,19 +254,36 @@ fn chosen_level_survives_relaunch() {
 }
 
 #[test]
-fn corrupt_save_restarts_at_the_last_level_when_readable() {
+fn corrupt_save_keeps_the_last_level_when_readable() {
     let dir = tempfile::tempdir().unwrap();
     let damaged = r#"{"version":2,"last_difficulty":"hard","puzzle":"broken"}"#;
     std::fs::write(dir.path().join("game.json"), damaged).unwrap();
     let game = Game::open_seeded(dir.path(), 16);
-    assert_eq!(game.snapshot().difficulty, Difficulty::Hard);
-    assert_eq!(level_of(&game), Some(Difficulty::Hard));
+    let s = game.snapshot();
+    assert_eq!(s.status, GameStatus::NoGame);
+    assert_eq!(s.last_difficulty, Difficulty::Hard);
+    assert!(!dir.path().join("game.json").exists());
 }
 
 #[test]
-fn unreadable_save_restarts_at_medium() {
+fn unreadable_save_reports_medium() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(dir.path().join("game.json"), b"garbage").unwrap();
-    let game = Game::open_seeded(dir.path(), 17);
-    assert_eq!(game.snapshot().difficulty, Difficulty::Medium);
+    let s = Game::open_seeded(dir.path(), 17).snapshot();
+    assert_eq!(s.status, GameStatus::NoGame);
+    assert_eq!(s.last_difficulty, Difficulty::Medium);
+}
+
+#[test]
+fn reopen_after_winning_keeps_the_finished_game() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut game = open_game(dir.path(), 18);
+    while game.snapshot().status == GameStatus::Playing {
+        let i = first_empty(&game);
+        game.select(i);
+        game.enter(correct_digit(&game, i));
+    }
+    let s = Game::open_seeded(dir.path(), 19).snapshot();
+    assert_eq!(s.status, GameStatus::Won);
+    assert_eq!(s.actions, vec![GameAction::NewGame]);
 }

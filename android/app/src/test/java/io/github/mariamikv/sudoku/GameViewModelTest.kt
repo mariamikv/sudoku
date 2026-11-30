@@ -72,6 +72,16 @@ class GameViewModelTest {
     private fun TestScope.viewModel(engine: FakeEngine) =
         GameViewModel(engineFactory = { engine }, worker = dispatcher).also { advanceUntilIdle() }
 
+    /** Until Home lands (redesign 4.1), "no game yet" starts a game at the last level, as Home's New Game will. */
+    @Test
+    fun noGameAtLaunchStartsAGameAtTheLastLevel() = runTest(dispatcher) {
+        val engine = FakeEngine().apply {
+            next = snap(status = GameStatus.NO_GAME, lastDifficulty = Difficulty.HARD)
+        }
+        viewModel(engine)
+        assertEquals(listOf("snapshot", "newGame(HARD)"), engine.calls)
+    }
+
     @Test
     fun loadsSavedGameOnStart() = runTest(dispatcher) {
         val engine = FakeEngine().apply { next = snap(mistakes = 2) }

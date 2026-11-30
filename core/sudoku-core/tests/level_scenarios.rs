@@ -21,6 +21,8 @@
 
 use std::fs;
 use std::path::Path;
+mod common;
+use common::open_game;
 use sudoku_core::{Difficulty, Game, GameStatus};
 
 /// A save written by the MVP app (format v1): 20 cells filled, 1 mistake.
@@ -54,7 +56,7 @@ fn write_fixture(dir: &Path) {
 #[test]
 fn new_game_after_winning_at_hard() {
     let dir = tempfile::tempdir().unwrap();
-    let mut game = Game::open_seeded(dir.path(), 21);
+    let mut game = open_game(dir.path(), 21);
     let first = *game.session().puzzle();
     win(&mut game);
     let s = game.new_game(Difficulty::Hard);
@@ -67,7 +69,7 @@ fn new_game_after_winning_at_hard() {
 #[test]
 fn level_remembered_after_winning() {
     let dir = tempfile::tempdir().unwrap();
-    let mut game = Game::open_seeded(dir.path(), 22);
+    let mut game = open_game(dir.path(), 22);
     win(&mut game);
     game.new_game(Difficulty::Hard);
     win(&mut game);
@@ -77,7 +79,7 @@ fn level_remembered_after_winning() {
 #[test]
 fn difficulty_reported_in_every_snapshot() {
     let dir = tempfile::tempdir().unwrap();
-    let mut game = Game::open_seeded(dir.path(), 23);
+    let mut game = open_game(dir.path(), 23);
     assert_eq!(game.snapshot().difficulty, Difficulty::Medium);
     let i = first_empty(&game);
     assert_eq!(game.select(i).difficulty, Difficulty::Medium);
@@ -90,7 +92,7 @@ fn difficulty_reported_in_every_snapshot() {
 fn v1_save_from_fixture_keeps_progress_as_medium() {
     let dir = tempfile::tempdir().unwrap();
     write_fixture(dir.path());
-    let game = Game::open_seeded(dir.path(), 24);
+    let game = open_game(dir.path(), 24);
     let s = game.snapshot();
     assert_eq!(filled_entries(&game), 20);
     assert_eq!(s.mistakes, 1);
@@ -103,7 +105,7 @@ fn v1_save_from_fixture_keeps_progress_as_medium() {
 fn v1_save_is_rewritten_as_v3_after_a_move() {
     let dir = tempfile::tempdir().unwrap();
     write_fixture(dir.path());
-    let mut game = Game::open_seeded(dir.path(), 25);
+    let mut game = open_game(dir.path(), 25);
     // Loading alone does not rewrite the file.
     assert!(fs::read_to_string(dir.path().join("game.json"))
         .unwrap()
@@ -120,7 +122,7 @@ fn v1_save_is_rewritten_as_v3_after_a_move() {
     assert_eq!(v["last_difficulty"], "medium");
 
     // And it loads back with the move and the old progress.
-    let reopened = Game::open_seeded(dir.path(), 26);
+    let reopened = open_game(dir.path(), 26);
     assert_eq!(filled_entries(&reopened), 21);
     assert_eq!(reopened.snapshot().mistakes, 1);
 }

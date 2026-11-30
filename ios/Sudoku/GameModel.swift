@@ -25,7 +25,12 @@ final class GameModel: ObservableObject {
 
     init(makeEngine: @escaping @Sendable () -> GameControllerProtocol) {
         worker = Worker(makeEngine: makeEngine)
-        perform { $0.snapshot() }
+        // Until Home lands (redesign task 5.1), "no game yet" starts a game at
+        // the last level straight away, as Home's New Game will.
+        perform { engine in
+            let s = engine.snapshot()
+            return s.status == .noGame ? engine.newGame(difficulty: s.lastDifficulty) : s
+        }
     }
 
     func select(_ index: Int) {

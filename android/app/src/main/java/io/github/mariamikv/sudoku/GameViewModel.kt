@@ -6,6 +6,7 @@ import io.github.mariamikv.sudoku.core.Difficulty
 import io.github.mariamikv.sudoku.core.GameAction
 import io.github.mariamikv.sudoku.core.GameControllerInterface
 import io.github.mariamikv.sudoku.core.GameSnapshot
+import io.github.mariamikv.sudoku.core.GameStatus
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +53,11 @@ class GameViewModel(
         viewModelScope.async(worker) { engineFactory() }
 
     init {
-        perform { snapshot() }
+        // Until Home lands (redesign task 4.1), "no game yet" starts a game at
+        // the last level straight away, as Home's New Game will.
+        perform {
+            snapshot().let { if (it.status == GameStatus.NO_GAME) newGame(it.lastDifficulty) else it }
+        }
     }
 
     fun select(index: Int) {

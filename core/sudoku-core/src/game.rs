@@ -19,9 +19,10 @@ pub struct Game {
 }
 
 impl Game {
-    /// Opens the saved game in `storage_dir`, or starts a new one if there is
-    /// no save or it is unreadable. In both of those cases the new game is
-    /// written immediately, so a bad file is replaced.
+    /// Opens the saved game in `storage_dir`. With no save, or an unreadable
+    /// one (which is deleted), there is no game yet
+    /// ([`GameStatus::NoGame`](crate::session::GameStatus::NoGame))
+    /// until the player picks a level for New Game.
     pub fn open(storage_dir: impl Into<PathBuf>) -> Self {
         Self::open_with_rng(storage_dir, SmallRng::from_entropy())
     }
@@ -31,28 +32,28 @@ impl Game {
         Self::open_with_rng(storage_dir, SmallRng::seed_from_u64(seed))
     }
 
-    fn open_with_rng(storage_dir: impl Into<PathBuf>, mut rng: SmallRng) -> Self {
+    fn open_with_rng(storage_dir: impl Into<PathBuf>, rng: SmallRng) -> Self {
         let store = Store::new(storage_dir);
-        let (session, needs_save) = match store.load() {
-            Ok(Some(s)) => (s, false),
-            Ok(None) => (Session::new(generate(Difficulty::Medium, &mut rng)), true),
-            // Unreadable save: start over at the last level picked, if the
-            // file still says which one it was.
+        let mut last_save_error = None;
+        let session = match store.load() {
+            Ok(Some(s)) => s,
+            Ok(None) => Session::no_game(Difficulty::Medium),
+            // Unreadable save: remove it, but keep the last level picked if
+            // the file still says which one it was.
             Err(_) => {
                 let level = store.last_difficulty_hint().unwrap_or(Difficulty::Medium);
-                (Session::new(generate(level, &mut rng)), true)
+                if let Err(e) = store.remove() {
+                    last_save_error = Some(e.to_string());
+                }
+                Session::no_game(level)
             }
         };
-        let mut game = Self {
+        Self {
             session,
             store,
             rng,
-            last_save_error: None,
-        };
-        if needs_save {
-            game.persist();
+            last_save_error,
         }
-        game
     }
 
     pub fn snapshot(&self) -> GameSnapshot {

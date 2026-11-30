@@ -14,6 +14,15 @@ final class GameModelTests: XCTestCase {
         XCTAssertEqual(model.snapshot?.mistakes, 2)
     }
 
+    /// Until Home lands (redesign 5.1), "no game yet" starts a game at the last
+    /// level straight away, as Home's New Game will.
+    func testNoGameAtLaunchStartsAGameAtTheLastLevel() async {
+        let engine = FakeEngine(next: snap(status: .noGame, lastDifficulty: .hard))
+        let model = GameModel(makeEngine: { engine })
+        await model.settle()
+        XCTAssertEqual(engine.calls, ["snapshot", "newGame(hard)"])
+    }
+
     func testIntentsRunInOrder() async {
         let engine = FakeEngine()
         let model = GameModel(makeEngine: { engine })

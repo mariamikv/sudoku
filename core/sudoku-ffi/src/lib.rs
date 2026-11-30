@@ -204,7 +204,15 @@ mod tests {
     #[test]
     fn snapshot_shape() {
         let dir = tempfile::tempdir().unwrap();
-        let s = controller(dir.path()).snapshot();
+        let c = controller(dir.path());
+        // First launch: no game yet, only New Game.
+        let s = c.snapshot();
+        assert_eq!(s.status, GameStatus::NoGame);
+        assert_eq!(s.actions, vec![GameAction::NewGame]);
+        assert_eq!(s.cells, vec![0; 81]);
+        assert_eq!(s.last_difficulty, Difficulty::Medium);
+
+        let s = c.new_game(Difficulty::Medium);
         assert_eq!(s.cells.len(), 81);
         assert_eq!(s.givens.len(), 81);
         assert_eq!(s.remaining.len(), 9);
@@ -219,6 +227,7 @@ mod tests {
     fn wrong_entries_lose_and_reopen_keeps_state() {
         let dir = tempfile::tempdir().unwrap();
         let c = controller(dir.path());
+        c.new_game(Difficulty::Medium);
         let i = c.snapshot().cells.iter().position(|&v| v == 0).unwrap() as u8;
         c.select(i);
         // Try digits until three of them are wrong. At most one digit is correct,

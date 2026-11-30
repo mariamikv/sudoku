@@ -162,6 +162,15 @@ impl Store {
         serde_json::from_value(value.get("last_difficulty")?.clone()).ok()
     }
 
+    /// Deletes the save file (used when it is unreadable). A missing file is
+    /// not an error.
+    pub fn remove(&self) -> Result<(), StoreError> {
+        match fs::remove_file(self.file_path()) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e.into()),
+            _ => Ok(()),
+        }
+    }
+
     /// Writes the session atomically: temp file → flush to disk → rename over
     /// `game.json`. A crash mid-write leaves the previous save intact.
     /// With no game yet there is nothing to save, so this does nothing.
