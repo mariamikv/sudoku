@@ -17,9 +17,9 @@ extension XCUIApplication {
 
     /// Launches on a fresh save file and starts a Medium game from Home
     /// (every launch opens Home; with no game it offers only New Game).
-    static func launchFresh() -> XCUIApplication {
+    static func launchFresh(_ extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-uiTestingResetSave"]
+        app.launchArguments = ["-uiTestingResetSave"] + extraArguments
         app.launch()
         XCTAssertTrue(app.buttons["home_new_game"].waitForExistence(timeout: timeout))
         XCTAssertFalse(app.buttons["home_resume"].exists, "nothing to resume on a fresh save")

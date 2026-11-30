@@ -1,6 +1,7 @@
 import XCTest
 
-/// VoiceOver labels and layout (MVP task 7.7). CI also runs
+/// VoiceOver labels and layout (game-screen "Accessibility and Layout",
+/// visual-design "Font Scaling" and "Right-to-Left Layout"). CI also runs
 /// `LayoutTests` on the smallest iPhone simulator (iPhone SE when available),
 /// switched to dark appearance, so its screenshots also check dark mode.
 final class AccessibilityTests: XCTestCase {
@@ -8,10 +9,9 @@ final class AccessibilityTests: XCTestCase {
         continueAfterFailure = false
     }
 
-
     func testCellsAndKeysHaveSpokenLabels() {
         let app = XCUIApplication.launchFresh()
-        let pattern = #"^Row [1-9], column [1-9], ([1-9], given|[1-9]|empty)$"#
+        let pattern = #"^Row [1-9], column [1-9], ([1-9], given|[1-9]|[1-9], incorrect|empty)(, selected)?$"#
         for i in [0, 8, 40, 72, 80] {
             let label = app.cell(i).label
             XCTAssertNotNil(label.range(of: pattern, options: .regularExpression), "cell_\(i): \(label)")
@@ -23,8 +23,38 @@ final class AccessibilityTests: XCTestCase {
             XCTAssertTrue(label.hasSuffix(" left"), label)
         }
         XCTAssertEqual(app.mistakesElement.label, "Mistakes: 0 of 3")
+        XCTAssertEqual(app.buttons["back"].label, "Home")
+        XCTAssertTrue(app.buttons["erase"].exists)
     }
 
+    /// visual-design "Font Scaling": at the largest accessibility size Home and
+    /// the game still show every control; board and pad digits keep their size.
+    func testLargestTextSizeKeepsEverythingReachable() {
+        let app = XCUIApplication.launchFresh(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        XCTAssertTrue(app.cell(80).exists)
+        XCTAssertTrue(app.buttons["erase"].exists)
+        XCTAssertTrue(app.buttons["new_game"].exists)
+        screenshot(app, "game-largest-text")
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.buttons["home_resume"].waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertTrue(app.buttons["home_new_game"].exists)
+        screenshot(app, "home-largest-text")
+    }
+
+    /// visual-design "Right-to-Left Layout": the header mirrors (back on the
+    /// right); the board and the number pad keep left-to-right order.
+    func testRightToLeftMirrorsTheHeaderButNotTheBoardOrPad() {
+        let app = XCUIApplication.launchFresh([
+            "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES",
+        ])
+        let mid = app.windows.firstMatch.frame.midX
+        XCTAssertGreaterThan(app.buttons["back"].frame.midX, mid, "back sits on the right")
+        XCTAssertLessThan(app.mistakesElement.frame.midX, mid, "mistakes sit on the left")
+        XCTAssertLessThan(app.cell(0).frame.minX, app.cell(8).frame.minX, "column 1 stays on the left")
+        XCTAssertLessThan(app.digit(1).frame.minX, app.digit(5).frame.minX, "pad keeps 1 → 5")
+        XCTAssertLessThan(app.digit(9).frame.minX, app.buttons["erase"].frame.minX, "Erase stays last")
+        screenshot(app, "rtl")
+    }
 }
 
 final class LayoutTests: XCTestCase {
@@ -33,7 +63,7 @@ final class LayoutTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    /// Everything the player needs fits on screen without scrolling.
+    /// Everything the player needs fits on screen without scrolling (iPhone SE included).
     func testWholeGameFitsOnScreenInPortrait() {
         let app = XCUIApplication.launchFresh()
         for i in [0, 8, 72, 80] {
@@ -42,20 +72,33 @@ final class LayoutTests: XCTestCase {
         for d in 1...9 {
             XCTAssertTrue(app.digit(d).isHittable, "digit_\(d) off screen")
         }
+        XCTAssertTrue(app.buttons["erase"].isHittable, "Erase off screen")
         XCTAssertTrue(app.buttons["restart"].isHittable, "Restart off screen")
+        XCTAssertTrue(app.buttons["new_game"].isHittable, "New Game off screen")
         XCTAssertTrue(app.mistakesElement.isHittable, "Mistakes off screen")
         screenshot(app, "portrait")
     }
 
     func testLandscapeShowsBoardAndControls() {
         let app = XCUIApplication.launchFresh()
+        let board = app.boardLabels()
         XCUIDevice.shared.orientation = .landscapeLeft
         // Wait for the rotation to settle before checking what is on screen.
         app.waitUntil { app.cell(80).isHittable && app.digit(9).isHittable && app.buttons["restart"].isHittable }
-        XCTAssertTrue(app.digit(9).isHittable)
-        XCTAssertTrue(app.buttons["restart"].isHittable)
+        XCTAssertTrue(app.buttons["erase"].isHittable)
+        XCTAssertTrue(app.buttons["new_game"].isHittable)
+        XCTAssertEqual(app.boardLabels(), board, "the game is unchanged")
         sleep(1) // let the rotation animation finish before the screenshot
         screenshot(app, "landscape")
         XCUIDevice.shared.orientation = .portrait
+    }
+
+    func testHomeShowsTheMarkAndNewGame() {
+        let app = XCUIApplication.launchFresh()
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.buttons["home_resume"].waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertTrue(app.buttons["home_resume"].isHittable)
+        XCTAssertTrue(app.buttons["home_new_game"].isHittable)
+        screenshot(app, "home")
     }
 }

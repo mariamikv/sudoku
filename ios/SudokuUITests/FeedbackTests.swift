@@ -24,6 +24,12 @@ final class FeedbackTests: XCTestCase {
         guard let (i, d) = wrong else { return XCTFail("never made a mistake") }
         XCTAssertEqual(app.mistakesText, "Mistakes: 1 of 3")
         XCTAssertEqual(app.readBoard()[i], d, "the wrong digit stays in the cell")
+        XCTAssertTrue(app.cell(i).label.contains(", incorrect"), app.cell(i).label)
         screenshot(app, "after-wrong-entry")
+
+        // Erase clears it; the mistake still counts.
+        app.buttons["erase"].tap()
+        app.waitUntil { app.isEmpty(i) }
+        XCTAssertEqual(app.mistakesText, "Mistakes: 1 of 3")
     }
 }
