@@ -4,6 +4,10 @@ import SwiftUI
 struct SudokuApp: App {
     init() {
         SudokuFonts.register()
+        if ProcessInfo.processInfo.arguments.contains("-uiTestingResetSave") {
+            // UI tests start from the default theme too.
+            UserDefaults.standard.removeObject(forKey: ThemePreference.storageKey)
+        }
     }
 
     @StateObject private var model = GameModel(makeEngine: {
