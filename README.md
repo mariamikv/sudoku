@@ -12,9 +12,11 @@ Puzzles come in **Easy, Medium and Hard**, and the level is not guessed from the
 number of clues: every generated puzzle is solved by a *human-style* grader, and its
 level is the hardest technique a person needs.
 
-| iOS | iOS: level picker | iOS: dark mode, iPhone SE | Android |
+| Home | Game | New game | Out of mistakes |
 |---|---|---|---|
-| ![iOS Hard game](docs/screenshots/ios-hard-game.png) | ![iOS level sheet](docs/screenshots/ios-level-sheet.png) | ![iOS dark mode on iPhone SE](docs/screenshots/ios-dark-se.png) | ![Android level sheet](docs/screenshots/android-level-sheet.png) |
+| ![Home with Resume](docs/screenshots/android-home.png) | ![Game with a wrong digit and the 6s highlighted](docs/screenshots/android-game.png) | ![Level sheet warning that a new game replaces the saved one](docs/screenshots/android-level-sheet.png) | ![Out of mistakes card](docs/screenshots/android-out-of-mistakes.png) |
+
+Android screenshots ("paper and ink" design). The iOS app shares the design.
 
 ## Features
 
@@ -23,12 +25,19 @@ level is the hardest technique a person needs.
   guessing are never generated.
 - **Exactly one solution**, checked for every puzzle, so "the right digit" is always
   well defined.
-- **Three mistakes and you lose.** A wrong digit flashes red with a haptic; the third
-  one ends the game. Restart (same puzzle) or start a new one at any level.
+- **Three mistakes and you lose.** A wrong digit stays on the board, marked in red with
+  an underline and hatching, until you erase or replace it; the third mistake ends the
+  game. Restart (same puzzle) or start a new one at any level, also mid-game.
 - **Never loses progress.** Every move is saved atomically; closing the app, a crash or
-  an update keeps the game. Old saves are migrated.
-- **Accessible.** Every cell has a spoken label (TalkBack / VoiceOver), light and dark
-  themes, portrait and landscape, down to the iPhone SE.
+  an update keeps the game, wrong digits included. Old saves are migrated. Home offers
+  Resume for a game in progress.
+- **Light, dark or system theme**, chosen in Settings, on a fixed "paper and ink"
+  palette with bundled Inter and Fraunces fonts.
+- **Accessible.** Every cell has a spoken label (TalkBack / VoiceOver), every state has
+  a cue besides colour, text scales to 200 %, right-to-left layouts mirror the chrome
+  but not the board, and it works in portrait and landscape, down to the iPhone SE.
+- **Private.** No accounts, ads, analytics or network access; see the in-app Privacy
+  Policy.
 
 ## How the difficulty is decided
 

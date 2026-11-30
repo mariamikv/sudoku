@@ -37,5 +37,5 @@ against their specs.
 
 ## 6. Verification and release
 - [ ] 6.1 `cargo fmt --check`, `clippy -D warnings`, `cargo test`, `cargo test --release -- --ignored`; `./gradlew testDebugUnitTest` and `connectedDebugAndroidTest` on the emulator; iOS CI green on `develop`
-- [ ] 6.2 Manual pass against the design canvas on the Pixel 10 (light, dark, 200%, TalkBack, landscape) and iOS simulator screenshots from CI (light, dark, SE); replace `docs/screenshots/`
+- [~] 6.2 Manual pass against the design canvas on the Pixel 10 (light, dark, 200%, TalkBack, landscape) and iOS simulator screenshots from CI (light, dark, SE); replace `docs/screenshots/`. Done on the Pixel_10 emulator (not the physical Pixel 10): light, dark, 200 %, landscape, launcher icon; new Android screenshots in `docs/screenshots` and the README; old screenshots removed. Not done: TalkBack pass by hand, physical device, iOS screenshots (need a green iOS CI run)
 - [ ] 6.3 Fill in the Privacy Policy date and contact address before release; archive after ship (after `add-mvp-sudoku-game` and `add-difficulty-levels`)
