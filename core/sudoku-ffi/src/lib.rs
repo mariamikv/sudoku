@@ -15,12 +15,15 @@ uniffi::setup_scaffolding!();
 /// Overall game status.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum GameStatus {
+    /// No game yet (first launch or unreadable save): only NewGame is offered.
+    NoGame,
     Playing,
     Lost,
     Won,
 }
 
-/// A button the UI may show. Playing → Restart; Lost → Restart + NewGame; Won → NewGame.
+/// A button the UI may show. NoGame → NewGame; Playing → Restart + NewGame;
+/// Lost → Restart + NewGame; Won → NewGame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum GameAction {
     Restart,
@@ -88,6 +91,7 @@ impl From<Difficulty> for core::Difficulty {
 impl From<core::GameStatus> for GameStatus {
     fn from(s: core::GameStatus) -> Self {
         match s {
+            core::GameStatus::NoGame => Self::NoGame,
             core::GameStatus::Playing => Self::Playing,
             core::GameStatus::Lost => Self::Lost,
             core::GameStatus::Won => Self::Won,

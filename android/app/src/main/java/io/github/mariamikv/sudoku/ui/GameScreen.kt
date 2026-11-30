@@ -245,7 +245,7 @@ private fun EndOfGameDialog(snapshot: GameSnapshot, onRestart: () -> Unit, onNew
             },
             modifier = Modifier.testTag("won_dialog"),
         )
-        GameStatus.PLAYING -> Unit
+        GameStatus.PLAYING, GameStatus.NO_GAME -> Unit
     }
 }
 

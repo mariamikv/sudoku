@@ -147,7 +147,7 @@ func snap(
     switch status {
     case .playing: actions = [.restart, .newGame]
     case .lost: actions = [.restart, .newGame]
-    case .won: actions = [.newGame]
+    case .won, .noGame: actions = [.newGame]
     }
     return GameSnapshot(
         cells: cells,

@@ -47,7 +47,7 @@ class GameViewModelTest {
         actions = when (status) {
             GameStatus.PLAYING -> listOf(GameAction.RESTART, GameAction.NEW_GAME)
             GameStatus.LOST -> listOf(GameAction.RESTART, GameAction.NEW_GAME)
-            GameStatus.WON -> listOf(GameAction.NEW_GAME)
+            GameStatus.WON, GameStatus.NO_GAME -> listOf(GameAction.NEW_GAME)
         },
         lastError = null,
         errorSeq = 0u,

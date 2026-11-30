@@ -55,6 +55,7 @@ enum SavedStatus {
 impl From<GameStatus> for SavedStatus {
     fn from(s: GameStatus) -> Self {
         match s {
+            GameStatus::NoGame => unreachable!("Store::save never writes NoGame"),
             GameStatus::Playing => Self::Playing,
             GameStatus::Lost => Self::Lost,
             GameStatus::Won => Self::Won,
@@ -157,7 +158,11 @@ impl Store {
 
     /// Writes the session atomically: temp file → flush to disk → rename over
     /// `game.json`. A crash mid-write leaves the previous save intact.
+    /// With no game yet there is nothing to save, so this does nothing.
     pub fn save(&self, session: &Session) -> Result<(), StoreError> {
+        if session.status() == GameStatus::NoGame {
+            return Ok(());
+        }
         fs::create_dir_all(&self.dir)?;
         let json =
             serde_json::to_vec(&encode(session)).map_err(|e| StoreError::Corrupt(e.to_string()))?;
@@ -251,6 +256,14 @@ mod tests {
     fn missing_file_is_none() {
         let dir = tempfile::tempdir().unwrap();
         assert!(Store::new(dir.path()).load().unwrap().is_none());
+    }
+
+    #[test]
+    fn no_game_is_never_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        store.save(&Session::no_game(Difficulty::Medium)).unwrap();
+        assert!(!store.file_path().exists());
     }
 
     #[test]

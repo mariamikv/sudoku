@@ -1,4 +1,4 @@
-//! Game rules: the `Playing / Lost / Won` state machine, the 3-mistake limit,
+//! Game rules: the `NoGame / Playing / Lost / Won` state machine, the 3-mistake limit,
 //! and Restart / New Game availability.
 //!
 //! Spec: `openspec/changes/add-mvp-sudoku-game/specs/game-session/spec.md`,
@@ -16,6 +16,8 @@ pub const MAX_MISTAKES: u8 = 3;
 /// Overall game status.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum GameStatus {
+    /// No game exists yet (first launch, or the save was unreadable).
+    NoGame,
     Playing,
     Lost,
     Won,
@@ -29,11 +31,12 @@ pub enum GameAction {
 }
 
 impl GameStatus {
-    /// Actions available in this status:
+    /// Actions available in this status: NoGame → New Game;
     /// Playing → Restart + New Game; Lost → Restart + New Game; Won → New Game.
     /// The apps confirm a New Game during play themselves (level sheet warning).
     pub fn actions(self) -> &'static [GameAction] {
         match self {
+            Self::NoGame => &[GameAction::NewGame],
             Self::Playing => &[GameAction::Restart, GameAction::NewGame],
             Self::Lost => &[GameAction::Restart, GameAction::NewGame],
             Self::Won => &[GameAction::NewGame],
@@ -120,6 +123,25 @@ impl Session {
     /// Starts a fresh game for `puzzle`.
     pub fn new(puzzle: Puzzle) -> Self {
         Self::fresh(puzzle.givens, puzzle.solution, puzzle.difficulty)
+    }
+
+    /// No game yet: an empty board where only New Game does anything.
+    /// `last_difficulty` is the level the apps report until a game starts.
+    pub fn no_game(last_difficulty: Difficulty) -> Self {
+        Self {
+            puzzle: [0; CELLS],
+            solution: [0; CELLS],
+            entries: [0; CELLS],
+            wrong: [0; CELLS],
+            mistakes: 0,
+            status: GameStatus::NoGame,
+            selected: None,
+            last_error: None,
+            error_seq: 0,
+            empty_left: 0,
+            difficulty: last_difficulty,
+            last_difficulty,
+        }
     }
 
     /// A fresh game (no entries, no mistakes) for these givens and solution,
@@ -264,9 +286,10 @@ impl Session {
         self.puzzle[i] != 0 || self.entries[i] != 0
     }
 
-    /// Selects a cell. Returns false (and does nothing) if `index` >= 81.
+    /// Selects a cell. Returns false (and does nothing) if `index` >= 81 or
+    /// there is no game yet.
     pub fn select(&mut self, index: u8) -> bool {
-        if usize::from(index) >= CELLS {
+        if usize::from(index) >= CELLS || self.status == GameStatus::NoGame {
             return false;
         }
         self.selected = Some(index);
@@ -716,6 +739,44 @@ mod tests {
             &[GameAction::Restart, GameAction::NewGame]
         );
         assert_eq!(GameStatus::Won.actions(), &[GameAction::NewGame]);
+        assert_eq!(GameStatus::NoGame.actions(), &[GameAction::NewGame]);
+    }
+
+    // ---- redesign-paper-and-ink task 1.4: no game yet ----
+
+    #[test]
+    fn no_game_snapshot_is_an_empty_board() {
+        let s = Session::no_game(Difficulty::Hard);
+        assert_eq!(s.status(), GameStatus::NoGame);
+        let snap = s.snapshot();
+        assert_eq!(snap.status, GameStatus::NoGame);
+        assert_eq!(snap.cells, vec![0; CELLS]);
+        assert_eq!(snap.givens, vec![false; CELLS]);
+        assert_eq!(snap.wrong, vec![false; CELLS]);
+        assert_eq!(snap.selected, None);
+        assert_eq!(snap.mistakes, 0);
+        assert_eq!(snap.actions, vec![GameAction::NewGame]);
+        assert_eq!(snap.remaining, vec![9; 9]);
+        assert_eq!(snap.last_error, None);
+        assert_eq!(snap.difficulty, Difficulty::Hard);
+        assert_eq!(snap.last_difficulty, Difficulty::Hard);
+    }
+
+    #[test]
+    fn no_game_ignores_every_intent_but_new_game() {
+        let mut s = Session::no_game(Difficulty::Medium);
+        let before = s.clone();
+        assert!(!s.select(3));
+        assert_eq!(s.enter(4), EnterOutcome::Ignored);
+        assert_eq!(s.enter_at(3, 4), EnterOutcome::Ignored);
+        assert!(!s.erase());
+        assert!(!s.restart());
+        assert_eq!(s, before);
+
+        assert!(s.start_new(puzzle_at(Difficulty::Easy)));
+        assert_eq!(s.status(), GameStatus::Playing);
+        assert_eq!(s.snapshot().difficulty, Difficulty::Easy);
+        assert_eq!(s.puzzle, puzzle().givens);
     }
 
     #[test]
