@@ -118,7 +118,7 @@ private fun DigitKey(digit: Int, left: Int, enabled: Boolean, onClick: () -> Uni
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
         ) {
-            Text(digit.toString(), style = SudokuType.padDigit)
+            Text(digit.toString(), style = SudokuType.padDigit.copy(fontSize = fixedSp(24f)))
             if (done) {
                 Icon(
                     painterResource(R.drawable.ic_check),
@@ -129,7 +129,7 @@ private fun DigitKey(digit: Int, left: Int, enabled: Boolean, onClick: () -> Uni
             } else {
                 Text(
                     stringResource(R.string.key_left, left),
-                    style = SudokuType.padCount,
+                    style = SudokuType.padCount.copy(fontSize = fixedSp(12f)),
                     color = c.textMuted,
                 )
             }
@@ -152,8 +152,18 @@ private fun EraseKey(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) 
         Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 stringResource(R.string.erase),
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = SudokuType.padCount.fontSize * 1.25f),
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = fixedSp(15f)),
+                maxLines = 1,
             )
         }
     }
 }
+
+/**
+ * Key labels keep their design size at any font scale, like the board digits
+ * (visual-design spec, "Font Scaling"): the keys are already large targets and
+ * would otherwise overflow at 200 %.
+ */
+@Composable
+private fun fixedSp(size: Float): androidx.compose.ui.unit.TextUnit =
+    with(androidx.compose.ui.platform.LocalDensity.current) { size.dp.toSp() }

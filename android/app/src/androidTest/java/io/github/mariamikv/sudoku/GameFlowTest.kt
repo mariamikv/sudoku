@@ -12,6 +12,8 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -212,6 +214,29 @@ class GameFlowTest {
         compose.waitUntilDoesNotExist(hasTestTag("generating"), TIMEOUT)
         compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
         assertNotEquals(givensBefore, compose.givenCells())
+    }
+
+    /**
+     * game-screen "Accessibility and Layout", Landscape: board on one side,
+     * header, pad and buttons on the other, all visible; the game is unchanged.
+     */
+    @Test
+    fun landscapeKeepsBoardPadAndGame() {
+        val board = compose.readBoard().toList()
+        scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        try {
+            compose.waitUntil(TIMEOUT) {
+                val root = compose.onRoot().fetchSemanticsNode().size
+                root.width > root.height
+            }
+            compose.waitUntilAtLeastOneExists(hasTestTag("board"), TIMEOUT)
+            for (tag in listOf("board", "mistakes", "digit_1", "digit_9", "erase", "restart", "new_game")) {
+                compose.onNodeWithTag(tag).assertIsDisplayed()
+            }
+            assertEquals(board, compose.readBoard().toList())
+        } finally {
+            scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        }
     }
 
     /**
