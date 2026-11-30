@@ -2,14 +2,18 @@ package io.github.mariamikv.sudoku.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.NavDestination.Companion.hasRoute
 import io.github.mariamikv.sudoku.GameViewModel
+import io.github.mariamikv.sudoku.SettingsViewModel
 import io.github.mariamikv.sudoku.core.GameStatus
 import kotlinx.serialization.Serializable
 
@@ -21,12 +25,19 @@ import kotlinx.serialization.Serializable
 @Serializable data object PrivacyRoute
 
 /**
- * The app: Home, Game and Privacy Policy, plus the level sheet, which Home and
- * Game share. The view model holds the game; navigation is UI state only.
+ * The app: Home, Game and Privacy Policy, plus the level sheet (shared by Home
+ * and Game) and the Settings sheet (from Home). The view models hold the game
+ * and the theme choice; navigation and which sheet is open are UI state only.
  */
 @Composable
-fun SudokuApp(viewModel: GameViewModel, navController: NavHostController = rememberNavController()) {
+fun SudokuApp(
+    viewModel: GameViewModel,
+    settings: SettingsViewModel,
+    navController: NavHostController = rememberNavController(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val theme by settings.theme.collectAsStateWithLifecycle()
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
     val backStack by navController.currentBackStackEntryAsState()
     val onHome = backStack?.destination?.hasRoute(HomeRoute::class) ?: true
 
@@ -36,7 +47,7 @@ fun SudokuApp(viewModel: GameViewModel, navController: NavHostController = remem
                 offer = state.homeOffer,
                 onResume = { navController.navigate(GameRoute) { launchSingleTop = true } },
                 onNewGame = viewModel::openLevelSheet,
-                onSettings = null,
+                onSettings = { settingsOpen = true },
             )
         }
         composable<GameRoute> {
@@ -50,6 +61,21 @@ fun SudokuApp(viewModel: GameViewModel, navController: NavHostController = remem
                 onNewGame = viewModel::openLevelSheet,
             )
         }
+        composable<PrivacyRoute> {
+            PrivacyScreen(onBack = { navController.popBackStack() })
+        }
+    }
+
+    if (settingsOpen) {
+        SettingsSheet(
+            theme = theme,
+            onTheme = settings::setTheme,
+            onPrivacy = {
+                settingsOpen = false
+                navController.navigate(PrivacyRoute) { launchSingleTop = true }
+            },
+            onClose = { settingsOpen = false },
+        )
     }
 
     if (state.levelSheetVisible) {
