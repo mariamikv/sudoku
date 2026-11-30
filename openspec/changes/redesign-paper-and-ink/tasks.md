@@ -28,7 +28,7 @@ against their specs.
 - [x] 4.7 `core-splashscreen` (kept until the first snapshot, exit animation) and adaptive icon with monochrome layer. `Theme.Sudoku.Starting`; exit = icon 1 → 0.85 and fade in 220 ms, none when animations are off. Icon foreground generated from the design mark at 0.72 scale (fits the 66dp safe circle), background `#2B4C7E`, same drawable as the monochrome layer. Checked on the emulator launcher; all 9 device tests pass
 
 ## 5. iOS screens (SwiftUI, verified in `.github/workflows/ios.yml`)
-- [ ] 5.1 `NavigationStack` with a `Route` enum (Home, Game, Privacy); always start on Home. `GameModel` XCTests first for Home state and filled count
+- [~] 5.1 `NavigationStack` with a `Route` enum (Home, Game, Privacy); always start on Home. `GameModel` XCTests first for Home state and filled count. Written: `HomeOffer` (+ XCTests), `RootView` (NavigationStack, shared level sheet), `HomeView`, button styles, `AppMark`; the 1.6 auto-start is gone; UI-test helpers start games from Home. The Privacy route lands with 5.5. Not yet compiled (no macOS runner)
 - [ ] 5.2 Game header, board cell states, number pad with Erase, Restart + New Game row, shake with `accessibilityReduceMotion`, Large Content Viewer on cells and keys
 - [ ] 5.3 End-of-game cards, solved announcement and focus; level sheet (`.presentationDetents`) with descriptions, warning, no preselection
 - [ ] 5.4 Landscape, iPhone SE, Dynamic Type to AX5 / 200%, RTL. Update `SudokuUITests` with the same flows as 4.5; green in iOS CI

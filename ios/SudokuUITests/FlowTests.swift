@@ -41,23 +41,22 @@ final class FlowTests: XCTestCase {
         let board = app.boardLabels() // the wrong digit included (save format v3)
         app.terminate()
 
-        let reopened = XCUIApplication()
-        reopened.launch() // no reset: opens the saved game
-        XCTAssertTrue(reopened.cell(0).waitForExistence(timeout: XCUIApplication.timeout))
+        // No reset: Home offers Resume, which opens the saved game.
+        let reopened = XCUIApplication.relaunchAndResume()
         XCTAssertEqual(reopened.mistakesText, "Mistakes: 1/3")
         XCTAssertEqual(reopened.boardLabels(), board)
     }
 
-    func testReopeningAfterLosingShowsTheGameOverPopup() {
+    /// app-shell "Home Actions": a finished game is not offered to resume.
+    func testReopeningAfterLosingOffersOnlyNewGame() {
         let app = XCUIApplication.launchFresh()
         app.makeThreeMistakes()
         app.terminate()
 
         let reopened = XCUIApplication()
         reopened.launch()
-        XCTAssertTrue(reopened.alerts["Game over"].waitForExistence(timeout: XCUIApplication.timeout))
-        XCTAssertTrue(reopened.alerts["Game over"].buttons["Restart"].exists)
-        XCTAssertTrue(reopened.alerts["Game over"].buttons["New Game"].exists)
+        XCTAssertTrue(reopened.buttons["home_new_game"].waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertFalse(reopened.buttons["home_resume"].exists)
     }
 }
 

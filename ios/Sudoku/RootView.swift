@@ -1,0 +1,44 @@
+import SwiftUI
+
+/// Screens pushed over Home (app-shell spec, "Navigation"). Every launch starts on Home.
+enum Route: Hashable {
+    case game
+}
+
+/// The app: Home, then Game, plus the level sheet, which Home and Game share.
+/// The model holds the game; navigation is UI state only.
+struct RootView: View {
+    @ObservedObject var model: GameModel
+    @State private var path: [Route] = []
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            HomeView(
+                offer: model.homeOffer,
+                onResume: { path = [.game] },
+                onNewGame: model.openLevelSheet,
+                onSettings: nil
+            )
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .game:
+                    ContentView(model: model)
+                }
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { model.levelSheetVisible },
+            set: { if !$0 { model.dismissLevelSheet() } }
+        )) {
+            LevelSheet(
+                lastPicked: model.lastDifficulty ?? .medium,
+                onPick: { level in
+                    model.newGame(level: level)
+                    if path.isEmpty { path = [.game] }
+                },
+                onCancel: model.dismissLevelSheet
+            )
+            .presentationDetents([.medium])
+        }
+    }
+}

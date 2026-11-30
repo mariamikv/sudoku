@@ -84,17 +84,6 @@ private struct GameScreen: View {
             .onReceive(model.$snapshot) { _ in answered = false }
             // Cancel in the level sheet brings back the popup it came from.
             .onChange(of: model.levelSheetVisible) { visible in if !visible { answered = false } }
-            .sheet(isPresented: Binding(
-                get: { model.levelSheetVisible },
-                set: { if !$0 { model.dismissLevelSheet() } }
-            )) {
-                LevelSheet(
-                    lastPicked: snapshot.lastDifficulty,
-                    onPick: { model.newGame(level: $0) },
-                    onCancel: model.dismissLevelSheet
-                )
-                .presentationDetents([.medium])
-            }
             .onChange(of: snapshot.errorSeq) { _ in showErrorFeedback() }
     }
 

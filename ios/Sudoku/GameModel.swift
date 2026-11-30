@@ -21,16 +21,14 @@ final class GameModel: ObservableObject {
     /// Level to preselect in the sheet: the last one picked, as the core reports it.
     var lastDifficulty: Difficulty? { snapshot?.lastDifficulty }
 
+    /// What Home offers; `nil` while the save is being opened.
+    var homeOffer: HomeOffer? { snapshot.map(HomeOffer.init) }
+
     private let worker: Worker
 
     init(makeEngine: @escaping @Sendable () -> GameControllerProtocol) {
         worker = Worker(makeEngine: makeEngine)
-        // Until Home lands (redesign task 5.1), "no game yet" starts a game at
-        // the last level straight away, as Home's New Game will.
-        perform { engine in
-            let s = engine.snapshot()
-            return s.status == .noGame ? engine.newGame(difficulty: s.lastDifficulty) : s
-        }
+        perform { $0.snapshot() }
     }
 
     func select(_ index: Int) {
@@ -110,5 +108,22 @@ private final class Worker: @unchecked Sendable {
         let made = makeEngine()
         cached = made
         return made
+    }
+}
+
+/// Home's game buttons (app-shell spec, "Home Actions").
+enum HomeOffer: Equatable {
+    /// A game is in progress: Resume (primary) with its progress, plus New Game.
+    case resume(level: Difficulty, filled: Int)
+    /// No game, or it has ended: only New Game.
+    case newGameOnly
+
+    /// Decided from the status alone. Filled = givens and correct digits (81 − what is still needed).
+    init(_ snapshot: GameSnapshot) {
+        if snapshot.status == .playing {
+            self = .resume(level: snapshot.difficulty, filled: 81 - snapshot.remaining.reduce(0) { $0 + Int($1) })
+        } else {
+            self = .newGameOnly
+        }
     }
 }

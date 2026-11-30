@@ -13,11 +13,27 @@ extension XCUIApplication {
 
     func isEmpty(_ i: Int) -> Bool { cell(i).label.hasSuffix("empty") }
 
-    /// Launches on a fresh save file, so every test starts a new Medium game.
+    /// Launches on a fresh save file and starts a Medium game from Home
+    /// (every launch opens Home; with no game it offers only New Game).
     static func launchFresh() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTestingResetSave"]
         app.launch()
+        XCTAssertTrue(app.buttons["home_new_game"].waitForExistence(timeout: timeout))
+        XCTAssertFalse(app.buttons["home_resume"].exists, "nothing to resume on a fresh save")
+        app.buttons["home_new_game"].tap()
+        XCTAssertTrue(app.buttons["level_medium"].waitForExistence(timeout: timeout))
+        app.buttons["level_medium"].tap()
+        XCTAssertTrue(app.cell(0).waitForExistence(timeout: timeout))
+        return app
+    }
+
+    /// Relaunches without resetting the save; Home offers Resume for a game in progress.
+    static func relaunchAndResume() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["home_resume"].waitForExistence(timeout: timeout))
+        app.buttons["home_resume"].tap()
         XCTAssertTrue(app.cell(0).waitForExistence(timeout: timeout))
         return app
     }

@@ -2,6 +2,10 @@ import SwiftUI
 
 @main
 struct SudokuApp: App {
+    init() {
+        SudokuFonts.register()
+    }
+
     @StateObject private var model = GameModel(makeEngine: {
         let dir = GameStorage.directory()
         if ProcessInfo.processInfo.arguments.contains("-uiTestingResetSave") {
@@ -13,7 +17,7 @@ struct SudokuApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(model: model)
+            RootView(model: model)
         }
     }
 }

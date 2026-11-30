@@ -14,13 +14,29 @@ final class GameModelTests: XCTestCase {
         XCTAssertEqual(model.snapshot?.mistakes, 2)
     }
 
-    /// Until Home lands (redesign 5.1), "no game yet" starts a game at the last
-    /// level straight away, as Home's New Game will.
-    func testNoGameAtLaunchStartsAGameAtTheLastLevel() async {
+    /// app-shell "Home Actions": with no game yet the app waits on Home.
+    func testNoGameAtLaunchWaitsForHome() async {
         let engine = FakeEngine(next: snap(status: .noGame, lastDifficulty: .hard))
         let model = GameModel(makeEngine: { engine })
         await model.settle()
-        XCTAssertEqual(engine.calls, ["snapshot", "newGame(hard)"])
+        XCTAssertEqual(engine.calls, ["snapshot"])
+        XCTAssertEqual(model.homeOffer, .newGameOnly)
+    }
+
+    func testHomeOffersResumeWithProgressWhilePlaying() async {
+        // 43 still needed, so 38 of 81 cells hold givens or correct digits.
+        var s = snap(difficulty: .hard)
+        s.remaining = Data([5, 5, 5, 5, 5, 5, 5, 4, 4])
+        let engine = FakeEngine(next: s)
+        let model = GameModel(makeEngine: { engine })
+        await model.settle()
+        XCTAssertEqual(model.homeOffer, .resume(level: .hard, filled: 38))
+    }
+
+    func testHomeOffersOnlyNewGameAfterTheGameEnds() {
+        for status in [GameStatus.won, .lost, .noGame] {
+            XCTAssertEqual(HomeOffer(snap(status: status)), .newGameOnly, "\(status)")
+        }
     }
 
     func testIntentsRunInOrder() async {

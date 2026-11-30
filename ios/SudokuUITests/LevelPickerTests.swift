@@ -36,9 +36,7 @@ final class LevelPickerTests: XCTestCase {
         screenshot(app, "hard-game")
 
         app.terminate()
-        let reopened = XCUIApplication()
-        reopened.launch()
-        XCTAssertTrue(reopened.cell(0).waitForExistence(timeout: XCUIApplication.timeout))
+        let reopened = XCUIApplication.relaunchAndResume()
         XCTAssertEqual(reopened.staticTexts["difficulty"].label, "Hard")
     }
 }
