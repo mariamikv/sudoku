@@ -22,7 +22,7 @@ final class AccessibilityTests: XCTestCase {
             XCTAssertTrue(label.hasPrefix("Enter \(d), "), label)
             XCTAssertTrue(label.hasSuffix(" left"), label)
         }
-        XCTAssertEqual(app.staticTexts["mistakes"].label, "Mistakes: 0/3")
+        XCTAssertEqual(app.mistakesElement.label, "Mistakes: 0 of 3")
     }
 
 }
@@ -43,7 +43,7 @@ final class LayoutTests: XCTestCase {
             XCTAssertTrue(app.digit(d).isHittable, "digit_\(d) off screen")
         }
         XCTAssertTrue(app.buttons["restart"].isHittable, "Restart off screen")
-        XCTAssertTrue(app.staticTexts["mistakes"].isHittable, "Mistakes off screen")
+        XCTAssertTrue(app.mistakesElement.isHittable, "Mistakes off screen")
         screenshot(app, "portrait")
     }
 

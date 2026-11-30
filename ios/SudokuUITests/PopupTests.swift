@@ -18,7 +18,7 @@ final class PopupTests: XCTestCase {
         screenshot(app, "game-over")
 
         alert.buttons["Restart"].firstMatch.tap()
-        app.waitUntil { app.mistakesText == "Mistakes: 0/3" }
+        app.waitUntil { app.mistakesText == "Mistakes: 0 of 3" }
         XCTAssertFalse(app.alerts["Game over"].exists)
         XCTAssertTrue(app.buttons["restart"].exists)
     }
@@ -31,7 +31,7 @@ final class PopupTests: XCTestCase {
         app.alerts["Game over"].buttons["New Game"].firstMatch.tap()
         XCTAssertTrue(app.buttons["level_medium"].waitForExistence(timeout: XCUIApplication.timeout))
         app.buttons["level_medium"].tap()
-        app.waitUntil { app.mistakesText == "Mistakes: 0/3" }
+        app.waitUntil { app.mistakesText == "Mistakes: 0 of 3" }
         XCTAssertFalse(app.alerts["Game over"].exists)
         let after = (0..<81).map { app.cell($0).label }
         XCTAssertNotEqual(before, after)

@@ -14,7 +14,7 @@ final class LaunchTests: XCTestCase {
         for d in 1...9 {
             XCTAssertTrue(app.buttons["digit_\(d)"].exists, "digit_\(d)")
         }
-        XCTAssertEqual(app.staticTexts["mistakes"].label, "Mistakes: 0/3")
+        XCTAssertEqual(app.mistakesElement.label, "Mistakes: 0 of 3")
         XCTAssertTrue(app.buttons["restart"].exists)
 
         let shot = XCTAttachment(screenshot: app.screenshot())

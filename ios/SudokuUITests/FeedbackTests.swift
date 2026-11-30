@@ -22,7 +22,7 @@ final class FeedbackTests: XCTestCase {
             }
         }
         guard let (i, d) = wrong else { return XCTFail("never made a mistake") }
-        XCTAssertEqual(app.mistakesText, "Mistakes: 1/3")
+        XCTAssertEqual(app.mistakesText, "Mistakes: 1 of 3")
         XCTAssertEqual(app.readBoard()[i], d, "the wrong digit stays in the cell")
         screenshot(app, "after-wrong-entry")
     }

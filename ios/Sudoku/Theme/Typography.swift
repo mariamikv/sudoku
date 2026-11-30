@@ -78,6 +78,11 @@ enum SudokuType {
     static var secondary: Font { inter(14, .regular, relativeTo: .subheadline) }
     static var label: Font { inter(14, .semibold, relativeTo: .subheadline) }
 
+    /// Inter at a fixed size (pad labels), not scaled by Dynamic Type.
+    static func fixed(_ size: CGFloat, _ weight: SudokuFonts.Weight) -> Font {
+        Font(SudokuFonts.uiFont(SudokuFonts.inter, size: size, weight: weight) as CTFont)
+    }
+
     /// Board digits: 0.6 × cell, tabular figures; never scaled by Dynamic Type.
     static func digit(size: CGFloat, weight: SudokuFonts.Weight) -> Font {
         Font(SudokuFonts.uiFont(SudokuFonts.inter, size: size, weight: weight) as CTFont).monospacedDigit()

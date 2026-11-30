@@ -22,7 +22,7 @@ struct RootView: View {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .game:
-                    ContentView(model: model)
+                    GameView(model: model, onBack: { path.removeAll() })
                 }
             }
         }

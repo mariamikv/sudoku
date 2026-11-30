@@ -29,7 +29,7 @@ against their specs.
 
 ## 5. iOS screens (SwiftUI, verified in `.github/workflows/ios.yml`)
 - [~] 5.1 `NavigationStack` with a `Route` enum (Home, Game, Privacy); always start on Home. `GameModel` XCTests first for Home state and filled count. Written: `HomeOffer` (+ XCTests), `RootView` (NavigationStack, shared level sheet), `HomeView`, button styles, `AppMark`; the 1.6 auto-start is gone; UI-test helpers start games from Home. The Privacy route lands with 5.5. Not yet compiled (no macOS runner)
-- [ ] 5.2 Game header, board cell states, number pad with Erase, Restart + New Game row, shake with `accessibilityReduceMotion`, Large Content Viewer on cells and keys
+- [~] 5.2 Game header, board cell states, number pad with Erase, Restart + New Game row, shake with `accessibilityReduceMotion`, Large Content Viewer on cells and keys. Written: `BoardModel.swift` (+ `BoardModelTests`), new `BoardView`, `NumberPadView` (5×2, Erase, completed state, fixed-size labels), `GameView` (header, mistakes pill, controls, shake, announcement; replaces `ContentView`). Arrow keys are not handled on iOS 16 (no `onKeyPress` before iOS 17; Full Keyboard Access moves focus between cells). Hiding the navigation bar also drops the swipe-back gesture; the back button returns Home. Not yet compiled
 - [ ] 5.3 End-of-game cards, solved announcement and focus; level sheet (`.presentationDetents`) with descriptions, warning, no preselection
 - [ ] 5.4 Landscape, iPhone SE, Dynamic Type to AX5 / 200%, RTL. Update `SudokuUITests` with the same flows as 4.5; green in iOS CI
 - [ ] 5.5 Settings sheet, theme in `@AppStorage("theme")` (`preferredColorScheme`), Privacy Policy screen; XCUITest pick Dark → relaunch → still dark

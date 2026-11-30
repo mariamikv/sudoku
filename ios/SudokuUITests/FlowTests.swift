@@ -11,10 +11,10 @@ final class FlowTests: XCTestCase {
         let app = XCUIApplication.launchFresh()
         let givens = app.givenLabels()
         app.makeOneMistake()
-        XCTAssertEqual(app.mistakesText, "Mistakes: 1/3")
+        XCTAssertEqual(app.mistakesText, "Mistakes: 1 of 3")
 
         app.buttons["restart"].tap()
-        app.waitUntil { app.mistakesText == "Mistakes: 0/3" }
+        app.waitUntil { app.mistakesText == "Mistakes: 0 of 3" }
         XCTAssertEqual(app.givenLabels(), givens, "Restart keeps the same puzzle")
     }
 
@@ -43,7 +43,7 @@ final class FlowTests: XCTestCase {
 
         // No reset: Home offers Resume, which opens the saved game.
         let reopened = XCUIApplication.relaunchAndResume()
-        XCTAssertEqual(reopened.mistakesText, "Mistakes: 1/3")
+        XCTAssertEqual(reopened.mistakesText, "Mistakes: 1 of 3")
         XCTAssertEqual(reopened.boardLabels(), board)
     }
 
@@ -61,8 +61,14 @@ final class FlowTests: XCTestCase {
 }
 
 extension XCUIApplication {
-    func boardLabels() -> [String] { (0..<81).map { cell($0).label } }
-    func givenLabels() -> [String] { boardLabels().filter { $0.hasSuffix("given") } }
+    /// Cell labels without ", selected" (the selection is not saved).
+    func boardLabels() -> [String] {
+        (0..<81).map { i in
+            let label = cell(i).label
+            return label.hasSuffix(", selected") ? String(label.dropLast(", selected".count)) : label
+        }
+    }
+    func givenLabels() -> [String] { boardLabels().filter { $0.hasSuffix(", given") } }
 
     /// The board as 81 digits (0 = empty), read from the cells' labels.
     func readBoard() -> [Int] {

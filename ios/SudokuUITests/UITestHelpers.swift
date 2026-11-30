@@ -8,10 +8,12 @@ extension XCUIApplication {
     func cell(_ i: Int) -> XCUIElement { buttons["cell_\(i)"] }
     func digit(_ d: Int) -> XCUIElement { buttons["digit_\(d)"] }
 
-    var mistakesText: String { staticTexts["mistakes"].label }
+    /// The mistakes pill ("Mistakes: 1 of 3"), whatever element type it is exposed as.
+    var mistakesElement: XCUIElement { descendants(matching: .any)["mistakes"].firstMatch }
+    var mistakesText: String { mistakesElement.label }
     var mistakes: Int { Int(mistakesText.filter(\.isNumber).prefix(1)) ?? 0 }
 
-    func isEmpty(_ i: Int) -> Bool { cell(i).label.hasSuffix("empty") }
+    func isEmpty(_ i: Int) -> Bool { cell(i).label.contains(", empty") }
 
     /// Launches on a fresh save file and starts a Medium game from Home
     /// (every launch opens Home; with no game it offers only New Game).
