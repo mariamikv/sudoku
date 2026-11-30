@@ -1,31 +1,50 @@
 package io.github.mariamikv.sudoku.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.mariamikv.sudoku.R
 import io.github.mariamikv.sudoku.core.Difficulty
+import io.github.mariamikv.sudoku.ui.components.TextAction
+import io.github.mariamikv.sudoku.ui.theme.LocalSudokuColors
+import io.github.mariamikv.sudoku.ui.theme.Radius
+import io.github.mariamikv.sudoku.ui.theme.Space
 
-/** The level name shown in the header and the sheet. */
+/** The level name shown in the header, the sheet and the cards. */
 @Composable
 fun difficultyLabel(level: Difficulty): String = stringResource(
     when (level) {
@@ -45,67 +64,106 @@ private fun difficultyHint(level: Difficulty): String = stringResource(
 )
 
 /**
- * Easy / Medium / Hard, opened from New Game. Tapping a level starts it.
- * [lastPicked] (from the core's snapshot) is shown filled and marked selected.
- * Cancel, back or swiping the sheet away returns to the popup it came from.
+ * game-screen "Level Sheet": "Choose difficulty", one row per level with a
+ * description, nothing preselected, and Cancel. [replacing] is the level of
+ * a game in progress, which a new game would replace; the sheet warns first.
+ * Cancel, the scrim, a swipe down or Back close it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LevelSheet(
-    lastPicked: Difficulty,
+    replacing: Difficulty?,
     onPick: (Difficulty) -> Unit,
     onCancel: () -> Unit,
 ) {
+    val c = LocalSudokuColors.current
     ModalBottomSheet(
         onDismissRequest = onCancel,
-        // Opens straight to fully expanded: there is no half-open state.
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        ),
+        // Opens straight to fully expanded; long content scrolls.
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet),
+        containerColor = c.surface,
+        contentColor = c.textGiven,
+        scrimColor = c.scrim,
         modifier = Modifier.testTag("level_sheet"),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(start = Space.s4, end = Space.s4, bottom = Space.s4),
+            verticalArrangement = Arrangement.spacedBy(Space.s3),
         ) {
-            Text(stringResource(R.string.level_sheet_title), style = MaterialTheme.typography.titleLarge)
-            for (level in Difficulty.entries) {
-                LevelButton(level, isLastPicked = level == lastPicked, onClick = { onPick(level) })
+            Text(
+                stringResource(R.string.level_sheet_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = Space.s1).semantics { heading() },
+            )
+            if (replacing != null) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(c.note, RoundedCornerShape(Radius.key))
+                        .padding(horizontal = 14.dp, vertical = Space.s3)
+                        .testTag("level_warning"),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_info), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(
+                        stringResource(R.string.level_warning, difficultyLabel(replacing)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
-            TextButton(
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+                for (level in Difficulty.entries) {
+                    LevelRow(level, onClick = { onPick(level) })
+                }
+            }
+            TextAction(
+                stringResource(R.string.cancel),
                 onClick = onCancel,
-                modifier = Modifier.align(Alignment.End).testTag("level_cancel"),
-            ) { Text(stringResource(R.string.cancel)) }
+                modifier = Modifier.fillMaxWidth().testTag("level_cancel"),
+            )
         }
     }
 }
 
+/** One target and one screen-reader stop: "Start Medium game. Fewer clues. …". */
 @Composable
-private fun LevelButton(level: Difficulty, isLastPicked: Boolean, onClick: () -> Unit) {
-    val modifier = Modifier
-        .fillMaxWidth()
-        .testTag("level_${level.name.lowercase()}")
-        .semantics { selected = isLastPicked }
-    val content: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Text(difficultyLabel(level), style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (isLastPicked) {
-                    "${difficultyHint(level)} · ${stringResource(R.string.level_last_picked)}"
-                } else {
-                    difficultyHint(level)
-                },
-                style = MaterialTheme.typography.bodySmall,
-            )
+private fun LevelRow(level: Difficulty, onClick: () -> Unit) {
+    val c = LocalSudokuColors.current
+    val name = difficultyLabel(level)
+    val hint = difficultyHint(level)
+    val description = stringResource(R.string.level_row_description, name, hint)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = c.raised,
+        contentColor = c.textGiven,
+        border = BorderStroke(1.dp, c.rule),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .testTag("level_${level.name.lowercase()}")
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                selected = false // no level is preselected
+                onClick { onClick(); true }
+            },
+    ) {
+        Row(
+            Modifier.padding(start = Space.s4, end = Space.s3, top = Space.s3, bottom = Space.s3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.s3),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = MaterialTheme.typography.titleMedium.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize))
+                Text(hint, style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
+            }
+            Box { Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = c.textMuted) }
         }
-    }
-    if (isLastPicked) {
-        FilledTonalButton(onClick = onClick, modifier = modifier) { content() }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = modifier) { content() }
     }
 }

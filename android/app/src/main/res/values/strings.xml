@@ -3,11 +3,12 @@
     <string name="difficulty_easy">Easy</string>
     <string name="difficulty_medium">Medium</string>
     <string name="difficulty_hard">Hard</string>
-    <string name="level_sheet_title">Choose a level</string>
-    <string name="level_easy_hint">Every step has one obvious answer</string>
-    <string name="level_medium_hint">Needs a few pencil-mark tricks</string>
-    <string name="level_hard_hint">Needs advanced tricks like X-Wing</string>
-    <string name="level_last_picked">Last played</string>
+    <string name="level_sheet_title">Choose difficulty</string>
+    <string name="level_easy_hint">Plenty of clues. A gentle warm-up.</string>
+    <string name="level_medium_hint">Fewer clues. Some steps need planning.</string>
+    <string name="level_hard_hint">Sparse clues. Slow, careful logic.</string>
+    <string name="level_row_description">Start %1$s game. %2$s</string>
+    <string name="level_warning">Starting a new game replaces your saved %1$s game.</string>
     <string name="cancel">Cancel</string>
     <string name="home">Home</string>
     <string name="settings">Settings</string>
@@ -18,13 +19,16 @@
     <string name="mistakes_short">%1$d/%2$d</string>
     <string name="restart">Restart</string>
     <string name="new_game">New Game</string>
-    <string name="game_over_title">Game over</string>
-    <plurals name="game_over_text">
-        <item quantity="one">You made %1$d mistake.</item>
-        <item quantity="other">You made %1$d mistakes.</item>
+    <string name="solved_title">Solved</string>
+    <string name="lost_title">Out of mistakes</string>
+    <plurals name="card_summary">
+        <item quantity="one">%1$s · %2$d mistake</item>
+        <item quantity="other">%1$s · %2$d mistakes</item>
     </plurals>
-    <string name="won_title">Puzzle solved!</string>
-    <string name="won_text">Nice work. Ready for another one?</string>
+    <plurals name="solved_announcement">
+        <item quantity="one">Puzzle solved. %1$s, %2$d mistake.</item>
+        <item quantity="other">Puzzle solved. %1$s, %2$d mistakes.</item>
+    </plurals>
     <string name="generating">Creating a new puzzle…</string>
     <string name="cell_given">Row %1$d, column %2$d, %3$d, given</string>
     <string name="cell_filled">Row %1$d, column %2$d, %3$d</string>

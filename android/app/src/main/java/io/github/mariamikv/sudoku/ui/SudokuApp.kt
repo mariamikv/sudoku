@@ -10,6 +10,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import io.github.mariamikv.sudoku.GameViewModel
+import io.github.mariamikv.sudoku.core.GameStatus
 import kotlinx.serialization.Serializable
 
 /** Screens (app-shell spec, "Navigation"). Every launch starts on Home. */
@@ -52,8 +53,9 @@ fun SudokuApp(viewModel: GameViewModel, navController: NavHostController = remem
     }
 
     if (state.levelSheetVisible) {
+        val snapshot = state.snapshot ?: return
         LevelSheet(
-            lastPicked = state.snapshot?.lastDifficulty ?: return,
+            replacing = snapshot.difficulty.takeIf { snapshot.status == GameStatus.PLAYING },
             onPick = { level ->
                 viewModel.newGame(level)
                 if (onHome) navController.navigate(GameRoute) { launchSingleTop = true }

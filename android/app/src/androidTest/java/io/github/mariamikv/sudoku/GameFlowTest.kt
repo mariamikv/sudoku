@@ -9,7 +9,9 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -165,66 +167,101 @@ class GameFlowTest {
     @After
     fun close() = scenario.close()
 
+    /**
+     * game-screen "End-of-Game Cards" (Out of mistakes): the card replaces the
+     * pad, survives recreation, keeps the wrong digits on the board; Restart
+     * plays the same puzzle again; New Game opens the sheet without the
+     * replace warning; Cancel returns to the card.
+     */
     @Test
     fun loseRestartLoseNewGame() {
         assertEquals("Mistakes: 0 of 3", compose.mistakesText())
-        compose.onNodeWithTag("restart").assertIsDisplayed()
-
         compose.makeThreeMistakes()
-        compose.onNodeWithTag("game_over_dialog").assertIsDisplayed()
-        compose.onNodeWithTag("dialog_restart").assertIsDisplayed()
-        compose.onNodeWithTag("dialog_new_game").assertIsDisplayed()
+        compose.onNodeWithTag("card_lost").assertIsDisplayed()
+        compose.onNodeWithTag("card_restart").assertIsDisplayed()
+        compose.onNodeWithTag("card_new_game").assertIsDisplayed()
+        compose.onNodeWithTag("card_home").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithTag("erase").fetchSemanticsNodes().isEmpty())
+        assertTrue((0 until 81).any { compose.cellDescription(it).contains(", incorrect") })
 
-        // The popup comes from the game status, so it is back after recreation.
+        // The card comes from the game status, so it is back after recreation.
         scenario.recreate()
-        compose.waitUntilAtLeastOneExists(hasTestTag("game_over_dialog"), TIMEOUT)
+        compose.waitUntilAtLeastOneExists(hasTestTag("card_lost"), TIMEOUT)
 
-        // Restart: same puzzle, no mistakes, no popup.
+        // Restart: same puzzle, no mistakes, no wrong digits, the pad again.
         val givensBefore = compose.givenCells()
-        compose.onNodeWithTag("dialog_restart").performClick()
+        compose.onNodeWithTag("card_restart").performClick()
         compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
-        compose.waitUntilDoesNotExist(hasTestTag("game_over_dialog"), TIMEOUT)
+        compose.waitUntilDoesNotExist(hasTestTag("card_lost"), TIMEOUT)
+        compose.onNodeWithTag("erase").assertIsDisplayed()
         assertEquals(givensBefore, compose.givenCells())
 
-        // Lose again, then New Game → pick Medium in the level sheet: a different puzzle.
+        // Lose again; New Game → no warning; Cancel → the card again; then Medium.
         compose.makeThreeMistakes()
-        compose.onNodeWithTag("dialog_new_game").performClick()
+        compose.onNodeWithTag("card_new_game").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
+        assertTrue(compose.onAllNodesWithTag("level_warning").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("level_cancel").performClick()
+        compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
+        compose.onNodeWithTag("card_lost").assertIsDisplayed()
+
+        compose.onNodeWithTag("card_new_game").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
         compose.onNodeWithTag("level_medium").performClick()
-        compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
-        compose.waitUntilDoesNotExist(hasTestTag("game_over_dialog"), TIMEOUT)
+        compose.waitUntilDoesNotExist(hasTestTag("card_lost"), TIMEOUT)
+        compose.waitUntilDoesNotExist(hasTestTag("generating"), TIMEOUT)
         compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
         assertNotEquals(givensBefore, compose.givenCells())
     }
 
     /**
-     * Level picker (add-difficulty-levels, game-screen spec): win → New Game →
-     * the last level is preselected → Cancel returns to the win popup → pick
-     * Hard → a Hard game with "Hard" in the header, also after recreation.
-     *
-     * Needs only a game in progress, so it works whichever test runs first.
+     * game-screen "Level Sheet" and "Game Actions During Play": New Game while
+     * playing warns that the saved game is replaced; Cancel keeps the game.
+     */
+    @Test
+    fun newGameDuringPlayWarnsAndCancelKeepsTheGame() {
+        val board = compose.readBoard().toList()
+        compose.onNodeWithTag("new_game").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
+        compose.onNodeWithTag("level_warning").assertIsDisplayed()
+        compose.onNodeWithText("Starting a new game replaces your saved Medium game.").assertExists()
+        for (level in listOf("easy", "medium", "hard")) {
+            compose.onNodeWithTag("level_$level").assertIsNotSelected()
+        }
+        compose.onNodeWithTag("level_cancel").performClick()
+        compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
+        assertEquals(board, compose.readBoard().toList())
+    }
+
+    /**
+     * game-screen "End-of-Game Cards" (Solved) and "Level Sheet": win → the
+     * Solved card with the level and mistakes → New Game → nothing
+     * preselected, no warning → Cancel returns to the card → pick Hard → a
+     * Hard game, also after recreation.
      */
     @Test
     fun winThenPickHard() {
         compose.solveBoard()
-        compose.waitUntilAtLeastOneExists(hasTestTag("won_dialog"), TIMEOUT)
-        val last = compose.difficultyText().lowercase()
+        compose.waitUntilAtLeastOneExists(hasTestTag("card_solved"), TIMEOUT)
+        compose.onNodeWithText("Medium · 0 mistakes").assertExists()
+        compose.onNodeWithTag("card_home").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithTag("card_restart").fetchSemanticsNodes().isEmpty())
 
-        compose.onNodeWithTag("dialog_new_game").performClick()
+        compose.onNodeWithTag("card_new_game").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
-        compose.onNodeWithTag("level_$last").assertIsSelected()
-        compose.onNodeWithTag("level_hard").assertIsNotSelected()
+        compose.onNodeWithTag("level_medium").assertIsNotSelected()
+        assertTrue(compose.onAllNodesWithTag("level_warning").fetchSemanticsNodes().isEmpty())
 
-        // Cancel: back to the win popup, no new game.
+        // Cancel: back to the card, no new game.
         compose.onNodeWithTag("level_cancel").performClick()
         compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
-        compose.waitUntilAtLeastOneExists(hasTestTag("won_dialog"), TIMEOUT)
+        compose.waitUntilAtLeastOneExists(hasTestTag("card_solved"), TIMEOUT)
 
         // Pick Hard.
-        compose.onNodeWithTag("dialog_new_game").performClick()
+        compose.onNodeWithTag("card_new_game").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
         compose.onNodeWithTag("level_hard").performClick()
-        compose.waitUntilDoesNotExist(hasTestTag("won_dialog"), TIMEOUT)
+        compose.waitUntilDoesNotExist(hasTestTag("card_solved"), TIMEOUT)
         compose.waitUntil(TIMEOUT) { compose.difficultyText() == "Hard" }
         assertEquals("Mistakes: 0 of 3", compose.mistakesText())
 
@@ -340,7 +377,7 @@ class GameFlowTest {
                     if (mistakes >= 3 || !isEmptyCell(cell)) break
                 }
             }
-            waitUntilAtLeastOneExists(hasTestTag("game_over_dialog"), TIMEOUT)
+            waitUntilAtLeastOneExists(hasTestTag("card_lost"), TIMEOUT)
         }
     }
 }

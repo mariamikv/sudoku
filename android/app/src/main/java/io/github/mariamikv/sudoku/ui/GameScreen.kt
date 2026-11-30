@@ -22,15 +22,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
@@ -47,7 +44,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,7 +53,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import io.github.mariamikv.sudoku.GameUiState
 import io.github.mariamikv.sudoku.R
 import io.github.mariamikv.sudoku.core.GameAction
@@ -94,8 +89,13 @@ fun GameScreen(
         val playing = snapshot.status == GameStatus.PLAYING
         val inputEnabled = playing && !state.generating
 
+        val ended = snapshot.status == GameStatus.WON || snapshot.status == GameStatus.LOST
         val controls: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+                if (ended && !state.generating) {
+                    EndCard(snapshot, onRestart = onRestart, onNewGame = onNewGame, onHome = onBack)
+                    return@Column
+                }
                 NumberPad(snapshot.remaining, enabled = inputEnabled, onDigit = onDigit, onErase = onErase)
                 if (playing) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
@@ -167,11 +167,7 @@ fun GameScreen(
             }
         }
 
-        if (state.generating) {
-            GeneratingOverlay()
-        } else if (!state.levelSheetVisible) {
-            EndOfGameDialog(snapshot, onRestart, onNewGame)
-        }
+        if (state.generating) GeneratingOverlay()
     }
 }
 
@@ -280,46 +276,6 @@ private fun rememberWrongEntryFeedback(snapshot: GameSnapshot): Shake {
         cell = null
     }
     return Shake(cell) { offset.value }
-}
-
-@Composable
-private fun EndOfGameDialog(snapshot: GameSnapshot, onRestart: () -> Unit, onNewGame: () -> Unit) {
-    val blocking = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
-    when (snapshot.status) {
-        GameStatus.LOST -> AlertDialog(
-            onDismissRequest = {},
-            properties = blocking,
-            title = { Text(stringResource(R.string.game_over_title)) },
-            text = {
-                val n = snapshot.maxMistakes.toInt()
-                Text(pluralStringResource(R.plurals.game_over_text, n, n))
-            },
-            dismissButton = {
-                TextButton(onClick = onRestart, modifier = Modifier.testTag("dialog_restart")) {
-                    Text(stringResource(R.string.restart))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = onNewGame, modifier = Modifier.testTag("dialog_new_game")) {
-                    Text(stringResource(R.string.new_game))
-                }
-            },
-            modifier = Modifier.testTag("game_over_dialog"),
-        )
-        GameStatus.WON -> AlertDialog(
-            onDismissRequest = {},
-            properties = blocking,
-            title = { Text(stringResource(R.string.won_title)) },
-            text = { Text(stringResource(R.string.won_text)) },
-            confirmButton = {
-                TextButton(onClick = onNewGame, modifier = Modifier.testTag("dialog_new_game")) {
-                    Text(stringResource(R.string.new_game))
-                }
-            },
-            modifier = Modifier.testTag("won_dialog"),
-        )
-        GameStatus.PLAYING, GameStatus.NO_GAME -> Unit
-    }
 }
 
 @Composable
