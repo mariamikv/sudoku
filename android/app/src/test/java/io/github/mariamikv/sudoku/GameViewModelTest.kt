@@ -37,6 +37,7 @@ class GameViewModelTest {
         tag: Int = 0,
         difficulty: Difficulty = Difficulty.MEDIUM,
         lastDifficulty: Difficulty = difficulty,
+        remaining: ByteArray = ByteArray(9) { 9 },
     ) = GameSnapshot(
         cells = ByteArray(81).also { it[0] = tag.toByte() },
         givens = List(81) { false },
@@ -52,7 +53,7 @@ class GameViewModelTest {
         },
         lastError = null,
         errorSeq = 0u,
-        remaining = ByteArray(9) { 9 },
+        remaining = remaining,
         difficulty = difficulty,
         lastDifficulty = lastDifficulty,
     )
@@ -74,14 +75,32 @@ class GameViewModelTest {
     private fun TestScope.viewModel(engine: FakeEngine) =
         GameViewModel(engineFactory = { engine }, worker = dispatcher).also { advanceUntilIdle() }
 
-    /** Until Home lands (redesign 4.1), "no game yet" starts a game at the last level, as Home's New Game will. */
+    /** app-shell "Home Actions": with no game yet the app waits on Home; nothing is generated. */
     @Test
-    fun noGameAtLaunchStartsAGameAtTheLastLevel() = runTest(dispatcher) {
+    fun noGameAtLaunchWaitsForHome() = runTest(dispatcher) {
         val engine = FakeEngine().apply {
             next = snap(status = GameStatus.NO_GAME, lastDifficulty = Difficulty.HARD)
         }
-        viewModel(engine)
-        assertEquals(listOf("snapshot", "newGame(HARD)"), engine.calls)
+        val vm = viewModel(engine)
+        assertEquals(listOf("snapshot"), engine.calls)
+        assertEquals(HomeOffer.NewGameOnly, vm.state.value.homeOffer)
+    }
+
+    @Test
+    fun homeOffersResumeWithProgressWhilePlaying() = runTest(dispatcher) {
+        // 43 still needed, so 38 of 81 cells hold givens or correct digits.
+        val remaining = byteArrayOf(5, 5, 5, 5, 5, 5, 5, 4, 4)
+        val engine = FakeEngine().apply { next = snap(difficulty = Difficulty.HARD, remaining = remaining) }
+        val vm = viewModel(engine)
+        assertEquals(HomeOffer.Resume(Difficulty.HARD, filled = 38), vm.state.value.homeOffer)
+    }
+
+    @Test
+    fun homeOffersOnlyNewGameAfterTheGameEnds() {
+        for (status in listOf(GameStatus.WON, GameStatus.LOST, GameStatus.NO_GAME)) {
+            assertEquals(status.name, HomeOffer.NewGameOnly, snap(status = status).homeOffer())
+        }
+        assertEquals(null, GameUiState().homeOffer)
     }
 
     @Test

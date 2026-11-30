@@ -32,7 +32,27 @@ data class GameUiState(
 
     /** Level to preselect in the sheet: the last one picked, as the core reports it. */
     val lastDifficulty: Difficulty? get() = snapshot?.lastDifficulty
+
+    /** What Home offers; `null` while the save is being opened. */
+    val homeOffer: HomeOffer? get() = snapshot?.homeOffer()
 }
+
+/** Home's game buttons (app-shell spec, "Home Actions"). */
+sealed interface HomeOffer {
+    /** A game is in progress: Resume (primary) with its progress, plus New Game. */
+    data class Resume(val level: Difficulty, val filled: Int) : HomeOffer
+
+    /** No game, or it has ended: only New Game. */
+    data object NewGameOnly : HomeOffer
+}
+
+/** Decided from the status alone. Filled = givens and correct digits (81 − what is still needed). */
+fun GameSnapshot.homeOffer(): HomeOffer =
+    if (status == GameStatus.PLAYING) {
+        HomeOffer.Resume(difficulty, filled = 81 - remaining.sumOf { it.toInt() })
+    } else {
+        HomeOffer.NewGameOnly
+    }
 
 /**
  * Forwards user intents to the Rust core and exposes the latest snapshot.
@@ -53,11 +73,7 @@ class GameViewModel(
         viewModelScope.async(worker) { engineFactory() }
 
     init {
-        // Until Home lands (redesign task 4.1), "no game yet" starts a game at
-        // the last level straight away, as Home's New Game will.
-        perform {
-            snapshot().let { if (it.status == GameStatus.NO_GAME) newGame(it.lastDifficulty) else it }
-        }
+        perform { snapshot() }
     }
 
     fun select(index: Int) {

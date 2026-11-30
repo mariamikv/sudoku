@@ -19,7 +19,7 @@ against their specs.
 - [ ] 3.3 iOS: one colour set per token (Any/Dark) in the asset catalog; XCTest for the contrast pairs; Inter + Fraunces in the bundle (`UIAppFonts`, `OFL.txt`); type ramp and spacing / radius constants
 
 ## 4. Android screens (Compose)
-- [ ] 4.1 `navigation-compose` with `Home`, `Game`, `Privacy` routes; always start on Home. ViewModel tests first: Home shows Resume only for `Playing`, filled count = 81 − Σ remaining
+- [x] 4.1 `navigation-compose` with `Home`, `Game`, `Privacy` routes; always start on Home. ViewModel tests first: Home shows Resume only for `Playing`, filled count = 81 − Σ remaining. `SudokuApp` (NavHost, shared level sheet), `HomeScreen`, `HomeOffer`, button components, `AppMark`; the 1.6 auto-start is gone. The Privacy route and the Settings gear land with 4.6. Device test `backToHomeThenResume`; all device tests start from Home
 - [ ] 4.2 Game header (back, level title `difficulty`, mistakes pill with dots, polite live region) and board cell states (selection outline, peer tint, same-digit pill, wrong underline + hatch, focus ring, labels). D-pad / arrow keys move the selection
 - [ ] 4.3 Number pad 5×2 with "n left", completed state and Erase (`erase` tag); Restart + New Game row; wrong-entry shake (Reduce Motion aware), haptics unchanged
 - [ ] 4.4 End-of-game cards (Solved / Out of mistakes) replacing the popups; solved announcement and focus; level sheet with descriptions, replace warning, no preselection, focus return

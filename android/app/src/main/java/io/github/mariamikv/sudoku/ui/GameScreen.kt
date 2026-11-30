@@ -55,28 +55,13 @@ import kotlinx.coroutines.delay
 private const val ERROR_FLASH_MS = 800L
 
 @Composable
-fun GameRoute(viewModel: GameViewModel) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    GameScreen(
-        state = state,
-        onSelect = viewModel::select,
-        onDigit = viewModel::enter,
-        onRestart = viewModel::restart,
-        onNewGame = viewModel::openLevelSheet,
-        onPickLevel = viewModel::newGame,
-        onDismissLevelSheet = viewModel::dismissLevelSheet,
-    )
-}
-
-@Composable
 fun GameScreen(
     state: GameUiState,
+    onBack: () -> Unit,
     onSelect: (Int) -> Unit,
     onDigit: (Int) -> Unit,
     onRestart: () -> Unit,
     onNewGame: () -> Unit,
-    onPickLevel: (Difficulty) -> Unit,
-    onDismissLevelSheet: () -> Unit,
 ) {
     Scaffold { padding ->
         val snapshot = state.snapshot
@@ -115,7 +100,7 @@ fun GameScreen(
                         modifier = Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Header(snapshot, mistakeFlash = flash != null)
+                        Header(snapshot, mistakeFlash = flash != null, onBack = onBack)
                         NumberPad(snapshot.remaining, enabled = inputEnabled, onDigit = onDigit)
                         restartButton(Modifier.align(Alignment.CenterHorizontally))
                     }
@@ -131,7 +116,7 @@ fun GameScreen(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Header(snapshot, mistakeFlash = flash != null)
+                    Header(snapshot, mistakeFlash = flash != null, onBack = onBack)
                     Board(snapshot, flash, enabled = inputEnabled, onSelect = onSelect)
                     NumberPad(snapshot.remaining, enabled = inputEnabled, onDigit = onDigit)
                     restartButton(Modifier.align(Alignment.CenterHorizontally))
@@ -140,24 +125,22 @@ fun GameScreen(
 
             if (state.generating) {
                 GeneratingOverlay()
-            } else {
-                if (state.levelSheetVisible) {
-                    LevelSheet(
-                        lastPicked = snapshot.lastDifficulty,
-                        onPick = onPickLevel,
-                        onCancel = onDismissLevelSheet,
-                    )
-                } else {
-                    EndOfGameDialog(snapshot, onRestart, onNewGame)
-                }
+            } else if (!state.levelSheetVisible) {
+                EndOfGameDialog(snapshot, onRestart, onNewGame)
             }
         }
     }
 }
 
 @Composable
-private fun Header(snapshot: GameSnapshot, mistakeFlash: Boolean) {
+private fun Header(snapshot: GameSnapshot, mistakeFlash: Boolean, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        androidx.compose.material3.IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(R.drawable.ic_back),
+                contentDescription = stringResource(R.string.home),
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
             Text(

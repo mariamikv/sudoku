@@ -45,7 +45,30 @@ class GameFlowTest {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         File(ctx.filesDir, "game.json").delete()
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.startGameFromHome("medium")
+    }
+
+    /**
+     * app-shell "Home Actions" and "Navigation": Home → New Game → level →
+     * game; back → Home offers Resume with the level and progress; Resume
+     * opens the same board.
+     */
+    @Test
+    fun backToHomeThenResume() {
+        val board = compose.readBoard().toList()
+        compose.onNodeWithTag("back").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("home_resume"), TIMEOUT)
+        val filled = board.count { it != 0 }
+        assertEquals(
+            "Resume Medium game, $filled of 81 cells filled",
+            compose.onNodeWithTag("home_resume").fetchSemanticsNode()
+                .config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(),
+        )
+        compose.onNodeWithTag("home_new_game").assertIsDisplayed()
+
+        compose.onNodeWithTag("home_resume").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("cell_0"), TIMEOUT)
+        assertEquals(board, compose.readBoard().toList())
     }
 
     @After
@@ -121,6 +144,16 @@ class GameFlowTest {
 
     private companion object {
         const val TIMEOUT = 10_000L
+
+        /** Every launch opens Home: New Game → pick [level] → a fresh game with no mistakes. */
+        fun ComposeTestRule.startGameFromHome(level: String) {
+            waitUntilAtLeastOneExists(hasTestTag("home_new_game"), TIMEOUT)
+            onNodeWithTag("home_new_game").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
+            onNodeWithTag("level_$level").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("cell_0"), TIMEOUT)
+            waitUntil(TIMEOUT) { mistakesText().startsWith("Mistakes: 0") }
+        }
 
         fun ComposeTestRule.difficultyText(): String =
             onNodeWithTag("difficulty").fetchSemanticsNode()

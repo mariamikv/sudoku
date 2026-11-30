@@ -7,7 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import io.github.mariamikv.sudoku.ui.GameRoute
+import io.github.mariamikv.sudoku.ui.SudokuApp
 import io.github.mariamikv.sudoku.ui.theme.SudokuTheme
 
 class MainActivity : ComponentActivity() {
@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             SudokuTheme {
-                GameRoute(viewModel)
+                SudokuApp(viewModel)
             }
         }
     }
