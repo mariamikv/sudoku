@@ -68,6 +68,7 @@ struct RootView: View {
             .presentationDragIndicator(.visible)
             .preferredColorScheme(theme.wrappedValue.colorScheme)
         }
+        .overlay { LaunchOverlay(ready: model.snapshot != nil) }
         .preferredColorScheme(theme.wrappedValue.colorScheme)
     }
 }
