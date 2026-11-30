@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import io.github.mariamikv.sudoku.R
 import io.github.mariamikv.sudoku.core.GameSnapshot
 import io.github.mariamikv.sudoku.core.WrongEntry
-import io.github.mariamikv.sudoku.ui.theme.playerEntryColor
+import io.github.mariamikv.sudoku.ui.theme.LocalSudokuColors
 
 /**
  * The 9x9 board. Highlights the selected cell, its row, column and box, and
@@ -97,7 +97,7 @@ fun Board(
                                 )
                                 value != 0 -> Text(
                                     text = value.toString(),
-                                    color = if (given) colors.onSurface else colors.playerEntryColor(),
+                                    color = if (given) colors.onSurface else LocalSudokuColors.current.textEntry,
                                     fontSize = fontSize,
                                     fontWeight = if (given) FontWeight.Bold else FontWeight.Normal,
                                 )

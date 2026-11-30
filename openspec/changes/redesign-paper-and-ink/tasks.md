@@ -14,7 +14,7 @@ against their specs.
 - [x] 2.1 UniFFI: `GameStatus::NoGame`, `GameController.erase()`, `GameSnapshot.wrong`. Regenerate bindings (`scripts/gen-bindings.sh`), build Android native libs; bindings stay uncommitted. Android and iOS compile with the new status handled (temporary: `NoGame` shows the level sheet on today's screen until 4.x). `NoGame` landed in 1.4 and the temporary handling in 1.6 (a game starts at the last level). Here: `erase()` and `wrong`, `GameViewModel.erase()` / `GameModel.erase()` (forwarding, tested), fakes updated. Gradle regenerated the Kotlin bindings and built the native libs (`assembleDebug`); the Swift bindings are built in iOS CI
 
 ## 3. Visual foundation (both platforms)
-- [ ] 3.1 Android: `SudokuColors` tokens (light/dark) + custom `ColorScheme`; dynamic colour and `playerEntryColor` removed; JVM unit test for every contrast pair in design §7
+- [x] 3.1 Android: `SudokuColors` tokens (light/dark) + custom `ColorScheme`; dynamic colour and `playerEntryColor` removed; JVM unit test for every contrast pair in design §7. `ui/theme/Colors.kt` (tokens, `LocalSudokuColors`, `contrastRatio`), `ColorContrastTest` (24 pairs per theme, incl. wrong digits on selection and peer); `EntryColorTest` removed with the workaround
 - [ ] 3.2 Android: bundle Inter + Fraunces (`res/font`, `OFL.txt`), `Typography` ramp, `tnum lnum` digits, spacing / radius constants
 - [ ] 3.3 iOS: one colour set per token (Any/Dark) in the asset catalog; XCTest for the contrast pairs; Inter + Fraunces in the bundle (`UIAppFonts`, `OFL.txt`); type ramp and spacing / radius constants
 
