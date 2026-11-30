@@ -87,6 +87,20 @@ fn reopen_restores_progress() {
 }
 
 #[test]
+fn erase_clears_the_wrong_digit() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut game = Game::open_seeded(dir.path(), 11);
+    let i = first_empty(&game);
+    game.select(i);
+    game.enter(wrong_digit(&game, i));
+    let s = game.erase();
+    assert_eq!(s.cells[usize::from(i)], 0);
+    assert!(!s.wrong[usize::from(i)]);
+    assert_eq!(s.mistakes, 1);
+    assert!(game.last_save_error().is_none());
+}
+
+#[test]
 fn reopen_after_losing_shows_lost() {
     let dir = tempfile::tempdir().unwrap();
     {

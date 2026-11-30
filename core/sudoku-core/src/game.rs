@@ -72,6 +72,14 @@ impl Game {
         self.snapshot()
     }
 
+    /// Clears the wrong digit in the selected cell. Saved like any other move.
+    pub fn erase(&mut self) -> GameSnapshot {
+        if self.session.erase() {
+            self.persist();
+        }
+        self.snapshot()
+    }
+
     pub fn restart(&mut self) -> GameSnapshot {
         if self.session.restart() {
             self.persist();

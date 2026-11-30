@@ -4,7 +4,7 @@ against their specs.
 
 ## 1. Core: wrong digits, Erase, New Game, NoGame (Rust, `sudoku-core`)
 - [x] 1.1 `Session.wrong`: wrong digits stay in the cell; the entry table in design §1 (correct over wrong, wrong over wrong, same wrong digit ignored); `remaining` counts givens + correct only; win ignores wrong digits. Tests for every scenario in `specs/game-session` "Digit Entry and Mistakes", "Winning", "Snapshot API". Until 1.5 wrong digits are not saved (`Session::restore` starts with none), so the Rust and iOS reopen tests skip the wrong cell; until 2.1 / 4.x / 5.x the apps draw a wrong digit like a player entry. Tests that lost with the same wrong digit three times now use three different digits
-- [ ] 1.2 `erase()` intent (selected wrong digit only; ignored otherwise and outside `Playing`; mistakes / `last_error` / `error_seq` unchanged). Tests for "Erase"
+- [x] 1.2 `erase()` intent (selected wrong digit only; ignored otherwise and outside `Playing`; mistakes / `last_error` / `error_seq` unchanged). Tests for "Erase". `Session::erase` + `Game::erase` (saved when it changes something); FFI in 2.1
 - [ ] 1.3 `GameStatus::actions()`: `Playing → [Restart, NewGame]`; `new_game` accepted while `Playing`; restart clears wrong digits. Tests for "Available Actions per Status", "Restart", "New Game", "Losing"
 - [ ] 1.4 `GameStatus::NoGame`: empty snapshot, only `NewGame`, other intents ignored, nothing saved. Tests for "Game State Machine"
 - [ ] 1.5 Save format v3 (`wrong` field, validation per design §4); v1/v2 load with no wrong digits; fixture files `tests/fixtures/save_v1.json`, `save_v2.json`. Tests for `specs/game-persistence` "Versioned Format", "Save Format Migration", "Write-Through Save"

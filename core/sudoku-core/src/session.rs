@@ -314,6 +314,20 @@ impl Session {
         }
     }
 
+    /// Clears the wrong digit in the selected cell. Returns false (and does
+    /// nothing) if there is no selection, the cell holds no wrong digit, or the
+    /// game is not being played. Mistakes and error feedback are unchanged.
+    pub fn erase(&mut self) -> bool {
+        let Some(i) = self.selected.map(usize::from) else {
+            return false;
+        };
+        if self.status != GameStatus::Playing || self.wrong[i] == 0 {
+            return false;
+        }
+        self.wrong[i] = 0;
+        true
+    }
+
     /// Resets the same puzzle (entries and mistakes cleared). Returns false if
     /// Restart is not available (i.e. the game is won).
     pub fn restart(&mut self) -> bool {
@@ -568,6 +582,70 @@ mod tests {
         let before = s.snapshot().remaining[usize::from(d) - 1];
         s.enter_at(i, d);
         assert_eq!(s.snapshot().remaining[usize::from(d) - 1], before);
+    }
+
+    // ---- redesign-paper-and-ink task 1.2: Erase ----
+
+    #[test]
+    fn erase_clears_a_wrong_digit_and_keeps_the_mistake() {
+        let mut s = session();
+        let (i, d) = wrong_move(&s);
+        s.select(i);
+        s.enter(d);
+        assert!(s.erase());
+        let snap = s.snapshot();
+        assert_eq!(snap.cells[usize::from(i)], 0);
+        assert!(!snap.wrong[usize::from(i)]);
+        assert_eq!(snap.mistakes, 1);
+        assert_eq!(snap.last_error, Some(WrongEntry { index: i, digit: d }));
+        assert_eq!(snap.error_seq, 1);
+        // The same digit can be tried again, and counts again.
+        assert_eq!(s.enter(d), EnterOutcome::Wrong);
+        assert_eq!(s.mistakes(), 2);
+    }
+
+    #[test]
+    fn erase_never_removes_a_given_or_correct_digit() {
+        let mut s = session();
+        s.select(0); // '5' given
+        let before = s.clone();
+        assert!(!s.erase());
+        assert_eq!(s, before);
+
+        s.select(2); // solution 4
+        s.enter(4);
+        let before = s.clone();
+        assert!(!s.erase());
+        assert_eq!(s, before);
+        assert_eq!(s.value(2), 4);
+    }
+
+    #[test]
+    fn erase_ignored_without_selection_or_on_an_empty_cell() {
+        let mut s = session();
+        let before = s.clone();
+        assert!(!s.erase());
+        assert_eq!(s, before);
+        let (i, _) = wrong_move(&s);
+        s.select(i);
+        let before = s.clone();
+        assert!(!s.erase());
+        assert_eq!(s, before);
+    }
+
+    #[test]
+    fn erase_ignored_after_losing() {
+        let mut s = session();
+        let (i, _) = wrong_move(&s);
+        s.select(i);
+        for k in 1..=3 {
+            s.enter(nth_wrong(&s, i, k));
+        }
+        assert_eq!(s.status(), GameStatus::Lost);
+        let before = s.clone();
+        assert!(!s.erase());
+        assert_eq!(s, before);
+        assert!(s.snapshot().wrong[usize::from(i)]);
     }
 
     #[test]
