@@ -89,11 +89,19 @@ fun GameScreen(
         val playing = snapshot.status == GameStatus.PLAYING
         val inputEnabled = playing && !state.generating
 
-        val ended = snapshot.status == GameStatus.WON || snapshot.status == GameStatus.LOST
+        val won = snapshot.status == GameStatus.WON && !state.generating
+        val lost = snapshot.status == GameStatus.LOST && !state.generating
+        // The Solved sheet's own UI state: closed by the player until the status changes.
+        var solvedDismissed by rememberSaveable(snapshot.status) { mutableStateOf(false) }
         val controls: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                if (ended && !state.generating) {
+                if (lost) {
                     EndCard(snapshot, onRestart = onRestart, onNewGame = onNewGame, onHome = onBack)
+                    return@Column
+                }
+                if (won) {
+                    // Under the Solved sheet, and what stays once it is dismissed.
+                    WonActions(onNewGame = onNewGame, onHome = onBack)
                     return@Column
                 }
                 NumberPad(snapshot.remaining, enabled = inputEnabled, onDigit = onDigit, onErase = onErase)
@@ -168,6 +176,16 @@ fun GameScreen(
         }
 
         if (state.generating) GeneratingOverlay()
+
+        // Hidden while the level sheet is open, so Cancel there brings it back.
+        if (won && !solvedDismissed && !state.levelSheetVisible) {
+            SolvedSheet(
+                snapshot = snapshot,
+                onNewGame = onNewGame,
+                onHome = onBack,
+                onDismiss = { solvedDismissed = true },
+            )
+        }
     }
 }
 

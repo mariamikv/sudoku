@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onRoot
 import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.input.key.Key
@@ -259,34 +261,42 @@ class GameFlowTest {
     }
 
     /**
-     * game-screen "End-of-Game Cards" (Solved) and "Level Sheet": win → the
-     * Solved card with the level and mistakes → New Game → nothing
-     * preselected, no warning → Cancel returns to the card → pick Hard → a
-     * Hard game, also after recreation.
+     * game-screen "Solved Sheet", "Solved Sheet Dismissal" and "Level Sheet":
+     * win → the Solved sheet with the level and mistakes → New Game → nothing
+     * preselected, no warning → Cancel brings the sheet back → swipe it down →
+     * the board with New Game and Home below it → New Game → Hard → a Hard
+     * game, also after recreation.
      */
     @Test
     fun winThenPickHard() {
         compose.solveBoard()
-        compose.waitUntilAtLeastOneExists(hasTestTag("card_solved"), TIMEOUT)
+        compose.waitUntilAtLeastOneExists(hasTestTag("solved_sheet"), TIMEOUT)
         compose.onNodeWithText("Medium · 0 mistakes").assertExists()
         compose.onNodeWithTag("card_home").assertIsDisplayed()
         assertTrue(compose.onAllNodesWithTag("card_restart").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithTag("erase").fetchSemanticsNodes().isEmpty())
 
         compose.onNodeWithTag("card_new_game").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
         compose.onNodeWithTag("level_medium").assertIsNotSelected()
         assertTrue(compose.onAllNodesWithTag("level_warning").fetchSemanticsNodes().isEmpty())
 
-        // Cancel: back to the card, no new game.
+        // Cancel: the Solved sheet comes back, no new game.
         compose.onNodeWithTag("level_cancel").performClick()
         compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
-        compose.waitUntilAtLeastOneExists(hasTestTag("card_solved"), TIMEOUT)
+        compose.waitUntilAtLeastOneExists(hasTestTag("solved_sheet"), TIMEOUT)
+
+        // Swipe it away: the solved board stays, with New Game and Home below it.
+        compose.onNodeWithTag("solved_sheet").performTouchInput { swipeDown() }
+        compose.waitUntilDoesNotExist(hasTestTag("solved_sheet"), TIMEOUT)
+        compose.onNodeWithTag("won_home").assertIsDisplayed()
+        compose.onNodeWithTag("board").assertIsDisplayed()
 
         // Pick Hard.
-        compose.onNodeWithTag("card_new_game").performClick()
+        compose.onNodeWithTag("won_new_game").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
         compose.onNodeWithTag("level_hard").performClick()
-        compose.waitUntilDoesNotExist(hasTestTag("card_solved"), TIMEOUT)
+        compose.waitUntilDoesNotExist(hasTestTag("won_new_game"), TIMEOUT)
         compose.waitUntil(TIMEOUT) { compose.difficultyText() == "Hard" }
         assertEquals("Mistakes: 0 of 3", compose.mistakesText())
 
