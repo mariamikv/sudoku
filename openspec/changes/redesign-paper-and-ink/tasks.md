@@ -46,4 +46,4 @@ against their specs.
 - [x] 7.3 iOS: Solved `.sheet` (medium detent) with the same rules; UI tests updated; green in iOS CI. `SolvedSheet` + `WonActions` in `EndCard.swift`; `GameView` suppresses the Solved sheet while the level sheet animates in or out. Green in iOS CI run 46593754006 (30 unit + 17 UI tests, SE layout run); README screenshot updated
 - [x] 7.4 Spec and design: one "End-of-Game Sheet" for both results (Out of mistakes as a sheet too) and the tighter sheet layout (header row, Level / Mistakes tiles, actions side by side, height fits content)
 - [x] 7.5 Android: `ResultSheet` for both statuses with the new layout; dismissed → actions row (lost: Restart, New Game, Home). Device tests updated. `EndCard.kt` now holds `ResultSheet` (header row, Level / Mistakes tiles, buttons) and `EndActions`; "Out of mistakes." is announced too; 9 device tests pass; both sheets and the dismissed state checked on the emulator
-- [ ] 7.6 iOS: the same, with a content-height detent; UI tests updated; green in iOS CI
+- [x] 7.6 iOS: the same, with a content-height detent; UI tests updated; green in iOS CI (run 46603120962)

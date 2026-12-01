@@ -14,7 +14,7 @@ level is the hardest technique a person needs.
 
 | Home | Game | New game | Out of mistakes |
 |---|---|---|---|
-| ![Home with Resume](docs/screenshots/android-home.png) | ![Game with a wrong digit and the 6s highlighted](docs/screenshots/android-game.png) | ![Level sheet warning that a new game replaces the saved one](docs/screenshots/android-level-sheet.png) | ![Out of mistakes card](docs/screenshots/android-out-of-mistakes.png) |
+| ![Home with Resume](docs/screenshots/android-home.png) | ![Game with a wrong digit and the 6s highlighted](docs/screenshots/android-game.png) | ![Level sheet warning that a new game replaces the saved one](docs/screenshots/android-level-sheet.png) | ![Out of mistakes sheet over the board](docs/screenshots/android-out-of-mistakes.png) |
 
 | iOS: game | iOS: solved | iOS: iPhone SE, dark | iOS: Settings, dark |
 |---|---|---|---|
