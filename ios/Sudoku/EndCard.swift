@@ -98,7 +98,7 @@ struct ResultSheet: View {
 
     /// The primary action full width, the others side by side below it.
     @ViewBuilder private var buttons: some View {
-        VStack(spacing: Space.s2) {
+        VStack(spacing: Space.s3) {
             if won {
                 if snapshot.actions.contains(.newGame) {
                     Button("New Game", action: onNewGame)
@@ -107,7 +107,7 @@ struct ResultSheet: View {
                         .accessibilityIdentifier("card_new_game")
                 }
                 Button("Home", action: onHome)
-                    .buttonStyle(TextActionStyle())
+                    .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("card_home")
             } else {
                 if snapshot.actions.contains(.restart) {
@@ -118,7 +118,7 @@ struct ResultSheet: View {
                 }
                 HStack(spacing: Space.s3) {
                     Button("Home", action: onHome)
-                        .buttonStyle(TextActionStyle())
+                        .buttonStyle(SecondaryButtonStyle())
                         .accessibilityIdentifier("card_home")
                     if snapshot.actions.contains(.newGame) {
                         Button("New Game", action: onNewGame)

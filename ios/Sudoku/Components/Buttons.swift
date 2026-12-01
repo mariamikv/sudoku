@@ -24,7 +24,8 @@ struct PrimaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Outlined: New Game next to Resume, and on the Out of mistakes card.
+/// Filled with `tonal`, same shape as primary: New Game next to Resume, and
+/// the result sheets' other actions.
 struct SecondaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -37,9 +38,10 @@ struct SecondaryButtonStyle: ButtonStyle {
             .padding(.horizontal, Space.s5)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(shape.fill(configuration.isPressed ? Palette.tonal.color : Color.clear))
-            .overlay(shape.strokeBorder(isEnabled ? Palette.primary.color : Palette.disabledBorder.color, lineWidth: 1.5))
+            .background(shape.fill(isEnabled ? Palette.tonal.color : Palette.disabledBackground.color))
+            .opacity(configuration.isPressed ? 0.85 : 1)
             .contentShape(shape)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
     }
 }
 
