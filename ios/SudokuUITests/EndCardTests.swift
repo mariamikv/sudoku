@@ -1,44 +1,53 @@
 import XCTest
 
-/// game-screen "End-of-Game Cards" and "Level Sheet" (Out of mistakes).
+/// game-screen "End-of-Game Sheet" (Out of mistakes), its dismissal, and "Level Sheet".
 final class EndCardTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }
 
-    func testLosingShowsTheCardWithRestartNewGameAndHome() {
+    func testLosingShowsTheSheetWithRestartNewGameAndHome() {
         let app = XCUIApplication.launchFresh()
         app.makeThreeMistakes()
 
         XCTAssertTrue(app.buttons["card_restart"].exists)
         XCTAssertTrue(app.buttons["card_new_game"].exists)
         XCTAssertTrue(app.buttons["card_home"].exists)
-        XCTAssertFalse(app.buttons["erase"].exists, "the card replaces the pad")
-        XCTAssertTrue((0..<81).contains { app.cell($0).label.contains(", incorrect") }, "wrong digits stay")
+        XCTAssertTrue(app.hasLabel(containing: "3 of 3"), "Mistakes tile")
+        XCTAssertFalse(app.buttons["erase"].exists, "the pad goes away")
         screenshot(app, "out-of-mistakes")
 
         app.buttons["card_restart"].tap()
         app.waitUntil { app.mistakesText == "Mistakes: 0 of 3" }
-        XCTAssertFalse(app.element("card_lost").exists)
+        app.waitUntil { !app.element("lost_sheet").exists }
         XCTAssertTrue(app.buttons["restart"].exists)
         XCTAssertTrue(app.buttons["erase"].exists)
     }
 
-    func testNewGameFromTheCardHasNoWarningAndGivesAFreshBoard() {
+    func testNewGameFromTheSheetThenDismissAndNewGame() {
         let app = XCUIApplication.launchFresh()
         let before = (0..<81).map { app.cell($0).label }
         app.makeThreeMistakes()
 
+        // New Game: no warning; Cancel brings the sheet back.
         app.buttons["card_new_game"].tap()
         XCTAssertTrue(app.buttons["level_medium"].waitForExistence(timeout: XCUIApplication.timeout))
         XCTAssertFalse(app.element("level_warning").exists, "no warning once the game has ended")
         app.buttons["level_cancel"].tap()
-        XCTAssertTrue(app.element("card_lost").waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertTrue(app.element("lost_sheet").waitForExistence(timeout: XCUIApplication.timeout))
 
-        app.buttons["card_new_game"].tap()
+        // Swipe it away: the board with its wrong digits, the actions below it.
+        app.element("lost_sheet").swipeDown()
+        XCTAssertTrue(app.buttons["lost_restart"].waitForExistence(timeout: XCUIApplication.timeout))
+        app.waitUntil { !app.element("lost_sheet").exists }
+        XCTAssertTrue(app.buttons["lost_home"].exists)
+        XCTAssertTrue((0..<81).contains { app.cell($0).label.contains(", incorrect") }, "wrong digits stay")
+        screenshot(app, "out-of-mistakes-board")
+
+        app.buttons["lost_new_game"].tap()
         XCTAssertTrue(app.buttons["level_medium"].waitForExistence(timeout: XCUIApplication.timeout))
         app.buttons["level_medium"].tap()
-        app.waitUntil { app.mistakesText == "Mistakes: 0 of 3" && !app.element("card_lost").exists }
+        app.waitUntil { app.mistakesText == "Mistakes: 0 of 3" && !app.buttons["lost_new_game"].exists }
         let after = (0..<81).map { app.cell($0).label }
         XCTAssertNotEqual(before, after)
     }

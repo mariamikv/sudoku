@@ -52,12 +52,17 @@ extension XCUIApplication {
                 if mistakes >= 3 || !isEmpty(i) { break }
             }
         }
-        XCTAssertTrue(element("card_lost").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(element("lost_sheet").waitForExistence(timeout: Self.timeout))
     }
 
-    /// Any element by accessibility identifier (cards and notes are containers, not buttons).
+    /// Any element by accessibility identifier (sheets and notes are containers, not buttons).
     func element(_ identifier: String) -> XCUIElement {
         descendants(matching: .any)[identifier].firstMatch
+    }
+
+    /// Whether any element's label contains `text` (the result tiles combine label and value).
+    func hasLabel(containing text: String) -> Bool {
+        descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists
     }
 
     func waitUntil(_ condition: @escaping () -> Bool, file: StaticString = #filePath, line: UInt = #line) {

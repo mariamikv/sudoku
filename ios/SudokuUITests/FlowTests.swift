@@ -23,7 +23,7 @@ final class FlowTests: XCTestCase {
         app.solveBoard()
 
         XCTAssertTrue(app.element("solved_sheet").waitForExistence(timeout: XCUIApplication.timeout))
-        XCTAssertTrue(app.staticTexts["Medium · 0 mistakes"].exists)
+        XCTAssertTrue(app.hasLabel(containing: "0 of 3"), "Mistakes tile")
         XCTAssertTrue(app.buttons["card_new_game"].exists)
         XCTAssertTrue(app.buttons["card_home"].exists)
         XCTAssertFalse(app.buttons["card_restart"].exists, "no Restart once solved")
