@@ -84,7 +84,7 @@ struct ResultSheet: View {
     private func tile(_ label: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(SudokuType.inter(12, .medium, relativeTo: .caption))
+                .font(SudokuType.inter(12, .medium, relativeTo: .caption1))
                 .foregroundColor(Palette.textMuted.color)
             Text(verbatim: value)
                 .font(SudokuType.inter(17, .semibold, relativeTo: .body))
