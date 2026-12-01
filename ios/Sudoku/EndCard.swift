@@ -26,7 +26,8 @@ struct ResultSheet: View {
             }
             .padding(.horizontal, Space.s5)
             .padding(.top, Space.s7)
-            .padding(.bottom, Space.s6)
+            // Small: the sheet's bottom safe area adds the rest.
+            .padding(.bottom, Space.s2)
             .background(GeometryReader { geo in
                 Color.clear
                     .onAppear { onHeight(geo.size.height) }

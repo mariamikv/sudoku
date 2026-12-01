@@ -101,7 +101,8 @@ drag handle; a header row with the 48dp status circle (check in `success` / "x" 
 beside it, the title (Fraunces 600 30, in the accent colour) over a one-line summary; two equal
 tiles on `note` (label 12 `textMuted`, value 17 semibold): **Level** and **Mistakes** ("1 of 3");
 then the primary action full width and the remaining actions below it (Won: Home secondary, full
-width; Lost: Home + New Game secondary, side by side). Padding 20 sides, 24 bottom. The sheet height fits its
+width; Lost: Home + New Game secondary, side by side). Padding 20 sides; bottom 24 plus the navigation
+bar on Android, 8 plus the sheet's bottom safe area on iOS (no empty band under the buttons). The sheet height fits its
 content (iOS: a `.height` detent measured from the content, plus `.large` for large text).
 
 The `Lost` result is not in the canvas; it reuses the Solved layout with an "x" in `error`,

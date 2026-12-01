@@ -105,8 +105,9 @@ private struct GameScreen: View {
                     onHome: onBack,
                     onHeight: { resultHeight = $0 }
                 )
-                // Fits the content (plus the drag indicator); large for big text.
-                .presentationDetents([.height(resultHeight + 16), .large])
+                // Fits the content (its top padding clears the drag indicator;
+                // iOS adds the bottom safe area below it); large for big text.
+                .presentationDetents([.height(resultHeight), .large])
                 .presentationDragIndicator(.visible)
             }
             .onChange(of: model.levelSheetVisible) { visible in
