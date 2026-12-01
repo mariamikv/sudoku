@@ -19,14 +19,6 @@
     <string name="theme_dark">Dark</string>
     <string name="about">About</string>
     <string name="privacy_policy">Privacy Policy</string>
-    <string name="privacy_effective">Effective 2026.12.01</string>
-    <string name="privacy_intro">Sudoku collects no data. It works fully offline and keeps your progress only on this device.</string>
-    <string name="privacy_collect_title">What we collect</string>
-    <string name="privacy_collect_body">Nothing. There are no accounts, ads, analytics, crash reporters or third-party services. The app never asks for network access.</string>
-    <string name="privacy_device_title">What stays on your device</string>
-    <string name="privacy_device_body">Your current game and your theme choice are saved in the app’s private storage so you can pick up where you left off. Deleting the app removes them.</string>
-    <string name="privacy_contact_title">Contact</string>
-    <string name="privacy_contact_body">Questions: mariamikvant@gmail.com</string>
     <string name="home_resume">Resume</string>
     <string name="home_resume_progress">%1$s · %2$d of 81 filled</string>
     <string name="home_resume_description">Resume %1$s game, %2$d of 81 cells filled</string>

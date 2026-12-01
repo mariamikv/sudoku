@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -22,12 +23,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object GameRoute
 
-@Serializable data object PrivacyRoute
-
 /**
- * The app: Home, Game and Privacy Policy, plus the level sheet (shared by Home
- * and Game) and the Settings sheet (from Home). The view models hold the game
- * and the theme choice; navigation and which sheet is open are UI state only.
+ * The app: Home and Game, plus the level sheet (shared by Home and Game) and the
+ * Settings sheet (from Home). Privacy Policy opens the hosted page in the
+ * browser. The view models hold the game and the theme choice; navigation and
+ * which sheet is open are UI state only.
  */
 @Composable
 fun SudokuApp(
@@ -39,6 +39,7 @@ fun SudokuApp(
     val theme by settings.theme.collectAsStateWithLifecycle()
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     val backStack by navController.currentBackStackEntryAsState()
+    val context = LocalContext.current
     val onHome = backStack?.destination?.hasRoute(HomeRoute::class) ?: true
 
     NavHost(navController, startDestination = HomeRoute) {
@@ -61,19 +62,13 @@ fun SudokuApp(
                 onNewGame = viewModel::openLevelSheet,
             )
         }
-        composable<PrivacyRoute> {
-            PrivacyScreen(onBack = { navController.popBackStack() })
-        }
     }
 
     if (settingsOpen) {
         SettingsSheet(
             theme = theme,
             onTheme = settings::setTheme,
-            onPrivacy = {
-                settingsOpen = false
-                navController.navigate(PrivacyRoute) { launchSingleTop = true }
-            },
+            onPrivacy = { openPrivacyPolicy(context) },
             onClose = { settingsOpen = false },
         )
     }
