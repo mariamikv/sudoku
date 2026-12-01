@@ -47,3 +47,8 @@ against their specs.
 - [x] 7.4 Spec and design: one "End-of-Game Sheet" for both results (Out of mistakes as a sheet too) and the tighter sheet layout (header row, Level / Mistakes tiles, actions side by side, height fits content)
 - [x] 7.5 Android: `ResultSheet` for both statuses with the new layout; dismissed → actions row (lost: Restart, New Game, Home). Device tests updated. `EndCard.kt` now holds `ResultSheet` (header row, Level / Mistakes tiles, buttons) and `EndActions`; "Out of mistakes." is announced too; 9 device tests pass; both sheets and the dismissed state checked on the emulator
 - [x] 7.6 iOS: the same, with a content-height detent; UI tests updated; green in iOS CI (run 46603120962)
+
+## 8. Follow-up: two button styles in the result sheets (user request, 2026-12-01)
+- [x] 8.1 Spec and design: Secondary is filled with `tonal` (not outlined); in the sheets Home is secondary (Solved: New Game primary + Home secondary; Lost: Restart primary + Home and New Game secondary)
+- [ ] 8.2 Android: `SecondaryButton` filled tonal; `ResultSheet` uses it for Home; device tests pass; checked on the emulator
+- [ ] 8.3 iOS: `SecondaryButtonStyle` filled tonal; `ResultSheet` uses it for Home; green in iOS CI

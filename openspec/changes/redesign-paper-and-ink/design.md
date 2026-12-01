@@ -82,8 +82,10 @@ to Home). Game → back → Home (the game stays saved). Game → New Game (duri
 to the button that opened it.
 
 Hierarchy: Home has one primary button (Resume if `Playing`, else New Game). On the game screen
-Restart is a text button and New Game a tonal button. Solved sheet: New Game primary, Home text.
-Out-of-mistakes sheet: Restart primary, New Game secondary, Home text.
+Restart is a text button and New Game a tonal button. Solved sheet: New Game primary, Home secondary.
+Out-of-mistakes sheet: Restart primary, Home and New Game secondary. Secondary is one style everywhere
+(changed at the user's request; the canvas drew it outlined): filled with `tonal`, `primary` label,
+same shape and 56dp height as primary, so the sheets show just two button styles.
 
 **Both results are bottom sheets** (changed after the first build, at the user's request; the
 canvas drew an in-screen Solved card): when the game ends the pad and buttons go away and a
@@ -98,8 +100,8 @@ Sheet layout (tightened at the user's request, so the sheet is short and reads l
 drag handle; a header row with the 48dp status circle (check in `success` / "x" in `error`) and,
 beside it, the title (Fraunces 600 30, in the accent colour) over a one-line summary; two equal
 tiles on `note` (label 12 `textMuted`, value 17 semibold): **Level** and **Mistakes** ("1 of 3");
-then the primary action full width and the remaining actions side by side (Won: Home text;
-Lost: New Game secondary + Home text). Padding 20 sides, 24 bottom. The sheet height fits its
+then the primary action full width and the remaining actions below it (Won: Home secondary, full
+width; Lost: Home + New Game secondary, side by side). Padding 20 sides, 24 bottom. The sheet height fits its
 content (iOS: a `.height` detent measured from the content, plus `.large` for large text).
 
 The `Lost` result is not in the canvas; it reuses the Solved layout with an "x" in `error`,

@@ -11,12 +11,12 @@ The app SHALL open on a Home screen with a Settings button (gear, top end), the 
 ### Requirement: Home Actions
 When the core status is `Playing`, Home SHALL show **Resume** as the primary button, with the
 level and progress under it (filled = 81 − the sum of `remaining`), and **New Game** as an
-outlined button. In every other status Home SHALL show only **New Game**, as the primary
+secondary button. In every other status Home SHALL show only **New Game**, as the primary
 button. Home SHALL decide this from the snapshot status alone.
 
 #### Scenario: Saved game in progress
 - **WHEN** Home opens and the status is `Playing` at Medium with 38 cells filled
-- **THEN** Home shows Resume with "Medium · 38 of 81 filled" and an outlined New Game, and Resume reads "Resume Medium game, 38 of 81 cells filled"
+- **THEN** Home shows Resume with "Medium · 38 of 81 filled" and a secondary New Game, and Resume reads "Resume Medium game, 38 of 81 cells filled"
 
 #### Scenario: No game yet
 - **WHEN** Home opens and the status is `NoGame`

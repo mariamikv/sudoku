@@ -67,11 +67,11 @@ bring the end-of-game sheet back. Home SHALL go back to Home.
 
 #### Scenario: Solved sheet
 - **WHEN** the status becomes `Won` in a Medium game with 1 mistake
-- **THEN** a bottom sheet with a check mark in `success`, the title "Solved" and "Medium · 1 mistake" opens over the board with New Game (primary) and Home (text), and the board no longer accepts input
+- **THEN** a bottom sheet with a check mark in `success`, the title "Solved" and "Medium · 1 mistake" opens over the board with New Game (primary) and Home (secondary), and the board no longer accepts input
 
 #### Scenario: Out-of-mistakes sheet
 - **WHEN** the status becomes `Lost` in a Medium game
-- **THEN** a bottom sheet with an "x" mark in `error`, the title "Out of mistakes" and "Medium · 3 mistakes" opens with Restart (primary), New Game (secondary) and Home (text)
+- **THEN** a bottom sheet with an "x" mark in `error`, the title "Out of mistakes" and "Medium · 3 mistakes" opens with Restart (primary), Home (secondary) and New Game (secondary)
 
 #### Scenario: Restart from the sheet
 - **WHEN** the player taps Restart in the Out of mistakes sheet
