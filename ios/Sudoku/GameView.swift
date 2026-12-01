@@ -65,12 +65,52 @@ private struct GameScreen: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { shakeCell = nil }
     }
 
-    private var ended: Bool { snapshot.status == .won || snapshot.status == .lost }
+    private var won: Bool { snapshot.status == .won && !model.generating }
+    private var lost: Bool { snapshot.status == .lost && !model.generating }
+
+    /// The player closed the Solved sheet (swipe or scrim) for this result.
+    @State private var solvedDismissed = false
+    /// Keeps the Solved sheet down while the level sheet is on its way in or
+    /// out: SwiftUI cannot present one while the other is still animating.
+    @State private var suppressSolved = false
+
+    private var solvedSheetShown: Binding<Bool> {
+        Binding(
+            get: { won && !solvedDismissed && !suppressSolved && !model.levelSheetVisible },
+            set: { shown in
+                // Only the player's own dismissal counts; closing it for the level sheet does not.
+                if !shown && !suppressSolved && !model.levelSheetVisible { solvedDismissed = true }
+            }
+        )
+    }
+
+    /// New Game from the Solved sheet: close it first, then open the level sheet.
+    private func newGameFromSolvedSheet() {
+        suppressSolved = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { model.openLevelSheet() }
+    }
 
     var body: some View {
         layout
             .overlay {
                 if model.generating { GeneratingOverlay() }
+            }
+            .sheet(isPresented: solvedSheetShown) {
+                SolvedSheet(snapshot: snapshot, onNewGame: newGameFromSolvedSheet, onHome: onBack)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+            .onChange(of: model.levelSheetVisible) { visible in
+                if visible {
+                    suppressSolved = true
+                } else {
+                    // Let the level sheet finish closing before the Solved sheet comes back.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { suppressSolved = false }
+                }
+            }
+            .onChange(of: snapshot.status) { _ in
+                solvedDismissed = false
+                suppressSolved = false
             }
             .onChange(of: snapshot.errorSeq) { _ in wrongEntryFeedback() }
     }
@@ -120,8 +160,11 @@ private struct GameScreen: View {
     }
 
     @ViewBuilder private var controls: some View {
-        if ended && !model.generating {
+        if lost {
             EndCard(snapshot: snapshot, onRestart: model.restart, onNewGame: model.openLevelSheet, onHome: onBack)
+        } else if won {
+            // Under the Solved sheet, and what stays once it is dismissed.
+            WonActions(onNewGame: model.openLevelSheet, onHome: onBack)
         } else {
             padAndActions
         }

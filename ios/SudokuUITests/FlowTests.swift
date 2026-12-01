@@ -18,11 +18,11 @@ final class FlowTests: XCTestCase {
         XCTAssertEqual(app.givenLabels(), givens, "Restart keeps the same puzzle")
     }
 
-    func testSolvingTheBoardShowsTheSolvedCard() {
+    func testSolvingTheBoardShowsTheSolvedSheet() {
         let app = XCUIApplication.launchFresh()
         app.solveBoard()
 
-        XCTAssertTrue(app.element("card_solved").waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertTrue(app.element("solved_sheet").waitForExistence(timeout: XCUIApplication.timeout))
         XCTAssertTrue(app.staticTexts["Medium · 0 mistakes"].exists)
         XCTAssertTrue(app.buttons["card_new_game"].exists)
         XCTAssertTrue(app.buttons["card_home"].exists)
