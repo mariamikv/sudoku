@@ -77,25 +77,33 @@ corrupt. The next save writes v3. Fixture files for v1 and v2 live in `tests/fix
 
 Flows: Home → New Game → level sheet → Game (progress over the board while generating).
 Home → Resume → Game. Home → gear → Settings sheet → Privacy Policy (pushed screen; back returns
-to Home). Game → back → Home (the game stays saved). Game → New Game (during play, or on a card)
+to Home). Game → back → Home (the game stays saved). Game → New Game (during play, or on the end-of-game sheet)
 → level sheet → new game in place. Cancel / scrim / swipe / Back closes a sheet and returns focus
 to the button that opened it.
 
 Hierarchy: Home has one primary button (Resume if `Playing`, else New Game). On the game screen
 Restart is a text button and New Game a tonal button. Solved sheet: New Game primary, Home text.
-Out-of-mistakes card: Restart primary, New Game secondary, Home text.
+Out-of-mistakes sheet: Restart primary, New Game secondary, Home text.
 
-**Solved is a bottom sheet** (changed after the first build, at the user's request): when the
-status becomes `Won` the pad and buttons go away and a modal sheet (`ModalBottomSheet` /
-`.sheet` with a medium detent) shows the canvas's Solved content over the frozen board. It is
-dismissible like any sheet; once dismissed, a New Game (tonal) + Home (text) row takes the pad's
-place so the player can look at the board and still go on. Opening the level sheet from it
-hides it; Cancel brings it back (it shows while `Won`, the level sheet is closed and the player
-has not dismissed it). iOS presents the level sheet after the Solved sheet has closed, to avoid
-two presentations at once. The `Lost` result stays an in-screen card.
+**Both results are bottom sheets** (changed after the first build, at the user's request; the
+canvas drew an in-screen Solved card): when the game ends the pad and buttons go away and a
+modal sheet (`ModalBottomSheet` / `.sheet`) opens over the frozen board. It is dismissible like
+any sheet; once dismissed, the same actions take the pad's place (Won: Home text + New Game
+tonal; Lost: Restart text + New Game tonal, Home text below) so the player can study the board
+and still go on. Opening the level sheet from it hides it; Cancel brings it back (it shows while
+the game has ended, the level sheet is closed and the player has not dismissed it). iOS presents
+the level sheet after the result sheet has closed, to avoid two presentations at once.
 
-The `Lost` card is not in the canvas; it reuses the Solved layout: a 48dp circle with an
-"x" in `error`, title "Out of mistakes" (Fraunces 600 30), subtitle "Medium · 3 mistakes".
+Sheet layout (tightened at the user's request, so the sheet is short and reads left to right):
+drag handle; a header row with the 48dp status circle (check in `success` / "x" in `error`) and,
+beside it, the title (Fraunces 600 30, in the accent colour) over a one-line summary; two equal
+tiles on `note` (label 12 `textMuted`, value 17 semibold): **Level** and **Mistakes** ("1 of 3");
+then the primary action full width and the remaining actions side by side (Won: Home text;
+Lost: New Game secondary + Home text). Padding 20 sides, 24 bottom. The sheet height fits its
+content (iOS: a `.height` detent measured from the content, plus `.large` for large text).
+
+The `Lost` result is not in the canvas; it reuses the Solved layout with an "x" in `error`,
+title "Out of mistakes".
 
 ### 6. Theme preference
 System / Light / Dark is a UI preference, not a game rule, so it lives in platform storage:
@@ -164,8 +172,8 @@ text alignment and the theme control; the board, pad order and digits stay left-
 Kept as they are (Compose `testTag`, SwiftUI `accessibilityIdentifier`): `cell_N`, `digit_N`,
 `restart`, `mistakes`, `difficulty` (header title), `level_sheet`, `level_easy`, `level_medium`,
 `level_hard`, `level_cancel`. Removed with the popups: `dialog_new_game`. New: `erase`,
-`new_game` (game screen), `solved_sheet`, `won_new_game`, `won_home`, `card_lost`, `card_restart`, `card_new_game`,
-`card_home`, `back`, `home_resume`, `home_new_game`, `settings`, `settings_sheet`,
+`new_game` (game screen), `solved_sheet`, `lost_sheet`, `card_restart`, `card_new_game`, `card_home` (in the sheets), `won_new_game`, `won_home`, `lost_restart`, `lost_new_game`, `lost_home` (after dismissal),
+`back`, `home_resume`, `home_new_game`, `settings`, `settings_sheet`,
 `theme_system`, `theme_light`, `theme_dark`, `privacy`. The UI tests in
 `android/app/src/androidTest` and `ios/SudokuUITests` are updated in the same task as the screen
 they cover.

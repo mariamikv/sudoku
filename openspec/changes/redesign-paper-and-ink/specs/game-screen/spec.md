@@ -4,7 +4,7 @@
 The game screen SHALL show, top to bottom: a header with a back button to Home, the current
 level as the title (from `snapshot.difficulty`) and the mistakes indicator; the square 9x9
 board; and, while playing, the number pad with **Restart** and **New Game** below it. When the
-game has ended, the number pad and buttons SHALL be replaced by an end-of-game card.
+game has ended, the number pad and buttons SHALL be replaced by an end-of-game sheet.
 
 #### Scenario: Header shows the level
 - **WHEN** a Hard game is in progress
@@ -58,46 +58,39 @@ New Game SHALL open the level sheet with its replace warning.
 - **WHEN** the player taps New Game while playing
 - **THEN** the level sheet opens with the warning that a new game replaces the current one
 
-### Requirement: End-of-Game Cards
-When the game is lost, a card SHALL replace the number pad and buttons, inside the screen (not
-a modal popup), showing a status mark, a title, the level and mistake count, and the buttons for
-the core's available actions plus **Home**. The board SHALL stay visible and SHALL NOT accept
-input. New Game on the card SHALL open the level sheet without the replace warning; Home SHALL
-go back to Home.
-
-#### Scenario: Out-of-mistakes card
-- **WHEN** the status becomes `Lost` in a Medium game
-- **THEN** a card with an "x" mark in `error`, the title "Out of mistakes" and "Medium · 3 mistakes" appears with Restart (primary), New Game (secondary) and Home (text), and the wrong digits stay visible on the board
-
-#### Scenario: Restart from the card
-- **WHEN** the player taps Restart on the Out of mistakes card
-- **THEN** the card goes away and the same puzzle starts again with the number pad shown
-
-### Requirement: Solved Sheet
-When the game is won, the number pad and buttons SHALL go away and a modal bottom sheet SHALL
-open over the solved board, showing a check mark in `success`, the title "Solved", the level and
-mistake count, **New Game** (primary) and **Home** (text). The board SHALL stay visible behind
-it and SHALL NOT accept input. New Game SHALL open the level sheet; Cancel there SHALL bring the
-Solved sheet back.
+### Requirement: End-of-Game Sheet
+When the game ends, the number pad and buttons SHALL go away and a modal bottom sheet SHALL open
+over the board, showing a status mark, a title, the level and mistake count, and the buttons for
+the core's available actions plus **Home**. The board SHALL stay visible behind it and SHALL NOT
+accept input. New Game SHALL open the level sheet without the replace warning; Cancel there SHALL
+bring the end-of-game sheet back. Home SHALL go back to Home.
 
 #### Scenario: Solved sheet
 - **WHEN** the status becomes `Won` in a Medium game with 1 mistake
-- **THEN** a bottom sheet titled "Solved" with "Medium · 1 mistake", New Game and Home opens over the board, and the board no longer accepts input
+- **THEN** a bottom sheet with a check mark in `success`, the title "Solved" and "Medium · 1 mistake" opens over the board with New Game (primary) and Home (text), and the board no longer accepts input
 
-#### Scenario: New game from the Solved sheet
-- **WHEN** the player taps New Game in the Solved sheet and then Cancel in the level sheet
-- **THEN** the Solved sheet opens again
+#### Scenario: Out-of-mistakes sheet
+- **WHEN** the status becomes `Lost` in a Medium game
+- **THEN** a bottom sheet with an "x" mark in `error`, the title "Out of mistakes" and "Medium · 3 mistakes" opens with Restart (primary), New Game (secondary) and Home (text)
 
-### Requirement: Solved Sheet Dismissal
-A swipe down, a tap on the scrim or Back SHALL close the Solved sheet and leave the solved board
-on screen with **New Game** and **Home** buttons in place of the number pad.
+#### Scenario: Restart from the sheet
+- **WHEN** the player taps Restart in the Out of mistakes sheet
+- **THEN** the sheet closes and the same puzzle starts again with the number pad shown
 
-#### Scenario: Look at the solved board
-- **WHEN** the player swipes the Solved sheet down
-- **THEN** the sheet closes, the solved board stays visible, and New Game and Home are shown below it
+#### Scenario: New game, then Cancel
+- **WHEN** the player taps New Game in the end-of-game sheet and then Cancel in the level sheet
+- **THEN** the end-of-game sheet opens again
+
+### Requirement: End-of-Game Sheet Dismissal
+A swipe down, a tap on the scrim or Back SHALL close the end-of-game sheet and leave the board on
+screen with the same actions (Restart when lost, New Game and Home) in place of the number pad.
+
+#### Scenario: Look at the board
+- **WHEN** the player swipes the Out of mistakes sheet down
+- **THEN** the sheet closes, the board with its wrong digits stays visible, and Restart, New Game and Home are shown below it
 
 ### Requirement: Level Sheet
-New Game (on Home, during play, on the Solved sheet or the card) SHALL open a modal bottom sheet titled "Choose
+New Game (on Home, during play, or on the end-of-game sheet) SHALL open a modal bottom sheet titled "Choose
 difficulty" with one row per level, each with a name and a one-line description, plus
 **Cancel**. While the status is `Playing` the sheet SHALL first show a warning that a new game
 replaces the saved one. No row SHALL be preselected. Picking a row SHALL close the sheet and
@@ -120,8 +113,8 @@ Cancel, a tap on the scrim, a swipe down, Back or Escape SHALL close the level s
 changing the game and return focus to the button that opened it.
 
 #### Scenario: Cancel
-- **WHEN** the player opens the level sheet from the Out of mistakes card and taps Cancel
-- **THEN** the sheet closes and the card is shown again with Restart, New Game and Home
+- **WHEN** the player opens the level sheet from the Out of mistakes sheet and taps Cancel
+- **THEN** the level sheet closes and the Out of mistakes sheet opens again with Restart, New Game and Home
 
 ## MODIFIED Requirements
 
@@ -165,11 +158,11 @@ replaced. Haptics SHALL respect the system setting.
 
 ### Requirement: Third Mistake Feedback
 The third mistake SHALL use a stronger haptic than other mistakes, played before the
-Out of mistakes card appears.
+Out of mistakes sheet opens.
 
 #### Scenario: Third mistake
 - **WHEN** the player makes the third mistake
-- **THEN** Android plays a long-press (~150 ms) haptic and iOS a `.heavy` impact, and then the Out of mistakes card appears
+- **THEN** Android plays a long-press (~150 ms) haptic and iOS a `.heavy` impact, and then the Out of mistakes sheet opens
 
 ### Requirement: Non-blocking New Game
 Puzzle generation SHALL run off the main thread (Kotlin `Dispatchers.Default`, Swift
@@ -189,7 +182,7 @@ level heading, mistakes, board, keys 1–9, Erase, Restart, New Game. When the p
 the UI SHALL announce "Puzzle solved. <level>, <n> mistake(s)." and move focus to New Game.
 The layout SHALL fit portrait phone screens from 320 pt / 360 dp wide (iPhone SE included)
 and support light and dark themes. In landscape the board SHALL sit on one side and the header,
-number pad, buttons and cards on the other, as today.
+number pad and buttons on the other, as today.
 
 #### Scenario: Landscape
 - **WHEN** the phone is rotated to landscape during play
@@ -219,9 +212,9 @@ number pad, buttons and cards on the other, as today.
 navigation are in the new app-shell capability.
 
 ### Requirement: End-of-Game Popups
-**Reason**: The design ends a game with cards inside the screen, not modal popups, and relaunch
+**Reason**: The design ends a game with a bottom sheet over the board instead of a popup, and relaunch
 now always opens Home.
-**Migration**: See End-of-Game Cards. A restored `Lost` or `Won` game is no longer shown on
+**Migration**: See End-of-Game Sheet. A restored `Lost` or `Won` game is no longer shown on
 launch; Home offers New Game.
 
 ### Requirement: Restart Button During Play
@@ -229,7 +222,7 @@ launch; Home offers New Game.
 **Migration**: See Game Actions During Play.
 
 ### Requirement: Level Picker
-**Reason**: The sheet now opens from Home, during play and from the cards, adds descriptions and
+**Reason**: The sheet now opens from Home, during play and from the end-of-game sheet, adds descriptions and
 a replace warning, and no longer preselects the last level.
 **Migration**: See Level Sheet. `snapshot.last_difficulty` stays in the core but the UI no
 longer uses it.

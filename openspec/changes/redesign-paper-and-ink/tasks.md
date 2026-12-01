@@ -44,3 +44,6 @@ against their specs.
 - [x] 7.1 Spec, design and tasks: "Solved Sheet" and "Solved Sheet Dismissal" requirements; End-of-Game Cards covers only Out of mistakes
 - [x] 7.2 Android: `SolvedSheet` (`ModalBottomSheet`) while `Won`; dismissed → New Game + Home row; level sheet Cancel brings it back. Device tests updated. `EndCard.kt` shares `ResultContent` between the card (lost) and `SolvedSheet`; `WonActions` row; `winThenPickHard` covers sheet → Cancel → back → swipe → row → Hard; all 9 device tests pass; checked on the emulator
 - [x] 7.3 iOS: Solved `.sheet` (medium detent) with the same rules; UI tests updated; green in iOS CI. `SolvedSheet` + `WonActions` in `EndCard.swift`; `GameView` suppresses the Solved sheet while the level sheet animates in or out. Green in iOS CI run 46593754006 (30 unit + 17 UI tests, SE layout run); README screenshot updated
+- [x] 7.4 Spec and design: one "End-of-Game Sheet" for both results (Out of mistakes as a sheet too) and the tighter sheet layout (header row, Level / Mistakes tiles, actions side by side, height fits content)
+- [ ] 7.5 Android: `ResultSheet` for both statuses with the new layout; dismissed → actions row (lost: Restart, New Game, Home). Device tests updated
+- [ ] 7.6 iOS: the same, with a content-height detent; UI tests updated; green in iOS CI

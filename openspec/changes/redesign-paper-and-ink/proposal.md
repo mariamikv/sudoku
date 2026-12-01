@@ -5,11 +5,11 @@ The apps are one Material screen with modal popups. A full design now exists (De
 "Sudoku — Mobile UI & Design System": colour tokens, type, buttons, components, icon, splash,
 every screen in light and dark on Android and iPhone, accessibility, 200% font scale, RTL).
 It adds a Home screen, a Settings sheet with a theme choice, a Privacy Policy screen, a new
-board and number pad, in-screen end-of-game cards, an app icon and a splash screen.
+board and number pad, end-of-game bottom sheets, an app icon and a splash screen.
 
 Five parts of the design change game rules, not only the look: wrong digits stay on the board
 until erased, New Game is allowed during play, the app can be in a "no game yet" state, the
-game ends in cards rather than popups, and the level sheet no longer preselects a level.
+game ends in bottom sheets rather than popups, and the level sheet no longer preselects a level.
 
 ## What Changes
 - **game-session (core)**
@@ -36,8 +36,8 @@ game ends in cards rather than popups, and the level sheet no longer preselects 
     keyboard focus ring), and a 5×2 number pad with per-digit counts, a completed state and Erase.
   - **Restart and New Game** are both shown during play. New Game opens the level sheet, which
     warns that it replaces the current game.
-  - The win and game-over **popups are replaced**: a Solved bottom sheet (New Game, Home) over the board,
-    and an in-screen Out of mistakes card (Restart, New Game, Home).
+  - The win and game-over **popups are replaced by bottom sheets** over the board: Solved
+    (New Game, Home) and Out of mistakes (Restart, New Game, Home).
   - The level sheet shows a short description per level and no preselection.
 - **app-shell (new capability)**: Home screen (Resume / New Game), navigation between Home,
   Game and Privacy Policy, Settings sheet (theme System / Light / Dark, Privacy Policy link),
