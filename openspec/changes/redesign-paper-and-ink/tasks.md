@@ -43,4 +43,4 @@ against their specs.
 ## 7. Follow-up: Solved as a bottom sheet (user request, 2026-12-01)
 - [x] 7.1 Spec, design and tasks: "Solved Sheet" and "Solved Sheet Dismissal" requirements; End-of-Game Cards covers only Out of mistakes
 - [x] 7.2 Android: `SolvedSheet` (`ModalBottomSheet`) while `Won`; dismissed → New Game + Home row; level sheet Cancel brings it back. Device tests updated. `EndCard.kt` shares `ResultContent` between the card (lost) and `SolvedSheet`; `WonActions` row; `winThenPickHard` covers sheet → Cancel → back → swipe → row → Hard; all 9 device tests pass; checked on the emulator
-- [ ] 7.3 iOS: Solved `.sheet` (medium detent) with the same rules; UI tests updated; green in iOS CI
+- [x] 7.3 iOS: Solved `.sheet` (medium detent) with the same rules; UI tests updated; green in iOS CI. `SolvedSheet` + `WonActions` in `EndCard.swift`; `GameView` suppresses the Solved sheet while the level sheet animates in or out. Green in iOS CI run 46593754006 (30 unit + 17 UI tests, SE layout run); README screenshot updated
