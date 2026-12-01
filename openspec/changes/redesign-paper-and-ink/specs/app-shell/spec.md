@@ -31,11 +31,10 @@ button. Home SHALL decide this from the snapshot status alone.
 - **THEN** the game screen opens with the saved board, mistakes and level
 
 ### Requirement: Navigation
-The app SHALL have three screens, Home, Game and Privacy Policy, and two modal sheets, the level
-sheet and Settings. Every launch SHALL start on Home after the splash screen. Back from Game
-SHALL return to Home with the game saved. Back from Privacy Policy SHALL return to where it was
-opened from. Closing a sheet SHALL return focus to the control that opened it. A process kill
-and relaunch SHALL open Home, never a sheet or the game screen.
+The app SHALL have two screens, Home and Game, and two modal sheets, the level sheet and
+Settings. Every launch SHALL start on Home after the splash screen. Back from Game SHALL return
+to Home with the game saved. Closing a sheet SHALL return focus to the control that opened
+it. A process kill and relaunch SHALL open Home, never a sheet or the game screen.
 
 #### Scenario: Start
 - **WHEN** the app is launched cold
@@ -62,7 +61,8 @@ scrim, a swipe down, Back or Escape.
 
 #### Scenario: Open Privacy Policy
 - **WHEN** the player taps Privacy Policy in Settings
-- **THEN** the Privacy Policy screen opens, and Back returns to Home
+- **THEN** the hosted Privacy Policy opens in the browser, and returning to the app shows the
+  Settings sheet as it was
 
 ### Requirement: Theme Preference
 The theme choice SHALL default to System, which follows the device's light or dark setting. The
@@ -77,15 +77,20 @@ in the game save, and SHALL survive relaunches. It SHALL NOT change any game rul
 - **WHEN** the app is installed fresh
 - **THEN** the theme is System and follows the device setting
 
-### Requirement: Privacy Policy Screen
-The app SHALL include a Privacy Policy screen with a back button, the title "Privacy Policy" and
-scrollable text stating that the app collects no personal data, makes no network requests, and
-stores only the game save and the theme choice on the device. Its effective date and contact
-address SHALL be filled in before release.
+### Requirement: Privacy Policy Link
+The Privacy Policy row SHALL open the hosted policy at
+`https://mariamikv.github.io/sudoku-privacy-policy/` in the browser (the URL in the store
+listings too), without an internet permission, and SHALL NOT crash when no browser is available.
 
 #### Scenario: Read the policy
-- **WHEN** the player opens Privacy Policy
-- **THEN** the text says no data leaves the device and the screen scrolls at 200% font scale
+- **WHEN** the player taps Privacy Policy in Settings
+- **THEN** the browser opens the policy URL, which says the app collects no personal data, makes
+  no network requests and keeps only the game save and the theme choice on the device, with its
+  effective date and contact address
+
+#### Scenario: No browser
+- **WHEN** the player taps Privacy Policy and no app can open web links
+- **THEN** the Settings sheet stays open and the app keeps running
 
 ### Requirement: Splash Screen and App Icon
 Both apps SHALL show a splash screen with the app mark on the `background` colour, kept on screen

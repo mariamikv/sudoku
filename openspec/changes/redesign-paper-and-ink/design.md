@@ -71,13 +71,13 @@ corrupt. The next save writes v3. Fixture files for v1 and v2 live in `tests/fix
 ### 5. Screens and navigation
 | | Android | iOS |
 |---|---|---|
-| Stack | `navigation-compose` with type-safe routes: `Home`, `Game`, `Privacy` | `NavigationStack` with a `Route` enum |
+| Stack | `navigation-compose` with type-safe routes: `Home`, `Game` | `NavigationStack` with a `Route` enum |
 | Sheets | `ModalBottomSheet` (difficulty, settings) | `.sheet` + `.presentationDetents([.medium, .large])` + `.presentationDragIndicator(.visible)` |
 | Start | Splash → Home, always | Launch screen → Home, always |
 
 Flows: Home → New Game → level sheet → Game (progress over the board while generating).
-Home → Resume → Game. Home → gear → Settings sheet → Privacy Policy (pushed screen; back returns
-to Home). Game → back → Home (the game stays saved). Game → New Game (during play, or on the end-of-game sheet)
+Home → Resume → Game. Home → gear → Settings sheet → Privacy Policy (opens
+https://mariamikv.github.io/sudoku-privacy-policy/ in the browser; the sheet stays open). Game → back → Home (the game stays saved). Game → New Game (during play, or on the end-of-game sheet)
 → level sheet → new game in place. Cancel / scrim / swipe / Back closes a sheet and returns focus
 to the button that opened it.
 
@@ -199,4 +199,6 @@ together with dynamic colour.
    no wrong digits. A v2 `Lost` / `Won` save opens on Home with only New Game.
 
 ## Open Questions
-- Final Privacy Policy effective date and contact address (placeholders until release).
+- None for the Privacy Policy: it is hosted at https://mariamikv.github.io/sudoku-privacy-policy/
+  (repo `mariamikv/sudoku-privacy-policy`, effective 2026.12.01), the same URL as the store listings.
+  It replaced the in-app screen (task 9.2) so the app and the stores show one text.

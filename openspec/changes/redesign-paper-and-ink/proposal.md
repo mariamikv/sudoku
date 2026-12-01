@@ -4,7 +4,7 @@
 The apps are one Material screen with modal popups. A full design now exists (Design canvas
 "Sudoku — Mobile UI & Design System": colour tokens, type, buttons, components, icon, splash,
 every screen in light and dark on Android and iPhone, accessibility, 200% font scale, RTL).
-It adds a Home screen, a Settings sheet with a theme choice, a Privacy Policy screen, a new
+It adds a Home screen, a Settings sheet with a theme choice, a hosted Privacy Policy, a new
 board and number pad, end-of-game bottom sheets, an app icon and a splash screen.
 
 Five parts of the design change game rules, not only the look: wrong digits stay on the board
@@ -39,8 +39,8 @@ game ends in bottom sheets rather than popups, and the level sheet no longer pre
   - The win and game-over **popups are replaced by bottom sheets** over the board: Solved
     (New Game, Home) and Out of mistakes (Restart, New Game, Home).
   - The level sheet shows a short description per level and no preselection.
-- **app-shell (new capability)**: Home screen (Resume / New Game), navigation between Home,
-  Game and Privacy Policy, Settings sheet (theme System / Light / Dark, Privacy Policy link),
+- **app-shell (new capability)**: Home screen (Resume / New Game), navigation between Home
+  and Game, Settings sheet (theme System / Light / Dark, Privacy Policy link to the hosted page),
   the theme preference, splash screen and app icon on both platforms.
 - **visual-design (new capability)**: colour tokens for light and dark with checked contrast,
   bundled Inter and Fraunces fonts, spacing and corner radius scales, motion with Reduce Motion
@@ -48,8 +48,8 @@ game ends in bottom sheets rather than popups, and the level sheet no longer pre
 
 ### Out of scope
 Pencil marks / notes, hints, undo, timers and statistics, tablet layouts and new landscape
-designs (landscape keeps today's side-by-side arrangement with the new components), localisation beyond the RTL layout rules (strings stay English for now), and the
-final Privacy Policy wording (`[DATE]` and `[CONTACT EMAIL]` are filled in before release).
+designs (landscape keeps today's side-by-side arrangement with the new components), localisation beyond the RTL layout rules (strings stay English for now). The
+Privacy Policy is a web page (`mariamikv/sudoku-privacy-policy` on GitHub Pages), not part of the app.
 
 ## Impact
 - Affected specs: `game-session`, `game-persistence`, `game-screen` (modified); `app-shell`,
