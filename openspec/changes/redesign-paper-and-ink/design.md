@@ -82,10 +82,19 @@ to Home). Game → back → Home (the game stays saved). Game → New Game (duri
 to the button that opened it.
 
 Hierarchy: Home has one primary button (Resume if `Playing`, else New Game). On the game screen
-Restart is a text button and New Game a tonal button. Solved card: New Game primary, Home text.
+Restart is a text button and New Game a tonal button. Solved sheet: New Game primary, Home text.
 Out-of-mistakes card: Restart primary, New Game secondary, Home text.
 
-The `Lost` card is not in the canvas; it reuses the Solved card's layout: a 48dp circle with an
+**Solved is a bottom sheet** (changed after the first build, at the user's request): when the
+status becomes `Won` the pad and buttons go away and a modal sheet (`ModalBottomSheet` /
+`.sheet` with a medium detent) shows the canvas's Solved content over the frozen board. It is
+dismissible like any sheet; once dismissed, a New Game (tonal) + Home (text) row takes the pad's
+place so the player can look at the board and still go on. Opening the level sheet from it
+hides it; Cancel brings it back (it shows while `Won`, the level sheet is closed and the player
+has not dismissed it). iOS presents the level sheet after the Solved sheet has closed, to avoid
+two presentations at once. The `Lost` result stays an in-screen card.
+
+The `Lost` card is not in the canvas; it reuses the Solved layout: a 48dp circle with an
 "x" in `error`, title "Out of mistakes" (Fraunces 600 30), subtitle "Medium · 3 mistakes".
 
 ### 6. Theme preference
@@ -155,7 +164,7 @@ text alignment and the theme control; the board, pad order and digits stay left-
 Kept as they are (Compose `testTag`, SwiftUI `accessibilityIdentifier`): `cell_N`, `digit_N`,
 `restart`, `mistakes`, `difficulty` (header title), `level_sheet`, `level_easy`, `level_medium`,
 `level_hard`, `level_cancel`. Removed with the popups: `dialog_new_game`. New: `erase`,
-`new_game` (game screen), `card_solved`, `card_lost`, `card_restart`, `card_new_game`,
+`new_game` (game screen), `solved_sheet`, `won_new_game`, `won_home`, `card_lost`, `card_restart`, `card_new_game`,
 `card_home`, `back`, `home_resume`, `home_new_game`, `settings`, `settings_sheet`,
 `theme_system`, `theme_light`, `theme_dark`, `privacy`. The UI tests in
 `android/app/src/androidTest` and `ios/SudokuUITests` are updated in the same task as the screen

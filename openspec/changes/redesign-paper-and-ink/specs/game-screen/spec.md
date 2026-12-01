@@ -59,15 +59,11 @@ New Game SHALL open the level sheet with its replace warning.
 - **THEN** the level sheet opens with the warning that a new game replaces the current one
 
 ### Requirement: End-of-Game Cards
-When the game ends, a card SHALL replace the number pad and buttons, inside the screen (not a
-modal popup), showing a status mark, a title, the level and mistake count, and the buttons for
+When the game is lost, a card SHALL replace the number pad and buttons, inside the screen (not
+a modal popup), showing a status mark, a title, the level and mistake count, and the buttons for
 the core's available actions plus **Home**. The board SHALL stay visible and SHALL NOT accept
-input. New Game on a card SHALL open the level sheet without the replace warning; Home SHALL go
-back to Home.
-
-#### Scenario: Solved card
-- **WHEN** the status becomes `Won` in a Medium game with 1 mistake
-- **THEN** a card with a check mark in `success`, the title "Solved" and "Medium · 1 mistake" appears with New Game (primary) and Home (text), and the board no longer accepts input
+input. New Game on the card SHALL open the level sheet without the replace warning; Home SHALL
+go back to Home.
 
 #### Scenario: Out-of-mistakes card
 - **WHEN** the status becomes `Lost` in a Medium game
@@ -77,8 +73,31 @@ back to Home.
 - **WHEN** the player taps Restart on the Out of mistakes card
 - **THEN** the card goes away and the same puzzle starts again with the number pad shown
 
+### Requirement: Solved Sheet
+When the game is won, the number pad and buttons SHALL go away and a modal bottom sheet SHALL
+open over the solved board, showing a check mark in `success`, the title "Solved", the level and
+mistake count, **New Game** (primary) and **Home** (text). The board SHALL stay visible behind
+it and SHALL NOT accept input. New Game SHALL open the level sheet; Cancel there SHALL bring the
+Solved sheet back.
+
+#### Scenario: Solved sheet
+- **WHEN** the status becomes `Won` in a Medium game with 1 mistake
+- **THEN** a bottom sheet titled "Solved" with "Medium · 1 mistake", New Game and Home opens over the board, and the board no longer accepts input
+
+#### Scenario: New game from the Solved sheet
+- **WHEN** the player taps New Game in the Solved sheet and then Cancel in the level sheet
+- **THEN** the Solved sheet opens again
+
+### Requirement: Solved Sheet Dismissal
+A swipe down, a tap on the scrim or Back SHALL close the Solved sheet and leave the solved board
+on screen with **New Game** and **Home** buttons in place of the number pad.
+
+#### Scenario: Look at the solved board
+- **WHEN** the player swipes the Solved sheet down
+- **THEN** the sheet closes, the solved board stays visible, and New Game and Home are shown below it
+
 ### Requirement: Level Sheet
-New Game (on Home, during play, or on a card) SHALL open a modal bottom sheet titled "Choose
+New Game (on Home, during play, on the Solved sheet or the card) SHALL open a modal bottom sheet titled "Choose
 difficulty" with one row per level, each with a name and a one-line description, plus
 **Cancel**. While the status is `Playing` the sheet SHALL first show a warning that a new game
 replaces the saved one. No row SHALL be preselected. Picking a row SHALL close the sheet and
