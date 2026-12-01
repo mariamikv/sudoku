@@ -39,7 +39,7 @@ final class LevelPickerTests: XCTestCase {
         // Pick Hard.
         app.buttons["won_new_game"].tap()
         XCTAssertTrue(app.buttons["level_hard"].waitForExistence(timeout: XCUIApplication.timeout))
-        app.buttons["level_hard"].tap()
+        app.pickLevel("level_hard")
         app.waitUntil { app.staticTexts["difficulty"].label == "Hard" }
         XCTAssertEqual(app.mistakesText, "Mistakes: 0 of 3")
         XCTAssertFalse(app.buttons["won_new_game"].exists)

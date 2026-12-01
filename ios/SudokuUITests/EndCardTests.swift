@@ -46,7 +46,7 @@ final class EndCardTests: XCTestCase {
 
         app.buttons["lost_new_game"].tap()
         XCTAssertTrue(app.buttons["level_medium"].waitForExistence(timeout: XCUIApplication.timeout))
-        app.buttons["level_medium"].tap()
+        app.pickLevel("level_medium")
         app.waitUntil { app.mistakesText == "Mistakes: 0 of 3" && !app.buttons["lost_new_game"].exists }
         let after = (0..<81).map { app.cell($0).label }
         XCTAssertNotEqual(before, after)

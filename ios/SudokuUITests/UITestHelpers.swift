@@ -24,10 +24,30 @@ extension XCUIApplication {
         XCTAssertTrue(app.buttons["home_new_game"].waitForExistence(timeout: timeout))
         XCTAssertFalse(app.buttons["home_resume"].exists, "nothing to resume on a fresh save")
         app.buttons["home_new_game"].tap()
-        XCTAssertTrue(app.buttons["level_medium"].waitForExistence(timeout: timeout))
-        app.buttons["level_medium"].tap()
+        app.pickLevel("level_medium")
         XCTAssertTrue(app.cell(0).waitForExistence(timeout: timeout))
         return app
+    }
+
+    /// Taps a level in the level sheet. A tap that lands while the sheet is
+    /// still sliding in can be dropped, so it is retried while the sheet stays.
+    func pickLevel(_ identifier: String) {
+        let level = buttons[identifier]
+        XCTAssertTrue(level.waitForExistence(timeout: Self.timeout))
+        for _ in 0..<3 {
+            level.tap()
+            if waitForAbsence(of: element("level_sheet"), timeout: 5) { return }
+        }
+        XCTFail("the level sheet stayed open after tapping \(identifier)")
+    }
+
+    func waitForAbsence(of element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while element.exists {
+            if Date() > deadline { return false }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        return true
     }
 
     /// Relaunches without resetting the save; Home offers Resume for a game in progress.
