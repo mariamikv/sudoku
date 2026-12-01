@@ -176,18 +176,18 @@ private fun ResultButtons(
     val canRestart = GameAction.RESTART in snapshot.actions
     val canNewGame = GameAction.NEW_GAME in snapshot.actions
     val primary = Modifier.fillMaxWidth().focusRequester(primaryFocus)
-    Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Space.s3)) {
         if (won) {
             if (canNewGame) {
                 PrimaryButton(stringResource(R.string.new_game), onClick = onNewGame, modifier = primary.testTag("card_new_game"))
             }
-            TextAction(stringResource(R.string.home), onClick = onHome, modifier = Modifier.fillMaxWidth().testTag("card_home"))
+            SecondaryButton(stringResource(R.string.home), onClick = onHome, modifier = Modifier.fillMaxWidth().testTag("card_home"))
         } else {
             if (canRestart) {
                 PrimaryButton(stringResource(R.string.restart), onClick = onRestart, modifier = primary.testTag("card_restart"))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s3), verticalAlignment = Alignment.CenterVertically) {
-                TextAction(stringResource(R.string.home), onClick = onHome, modifier = Modifier.weight(1f).testTag("card_home"))
+                SecondaryButton(stringResource(R.string.home), onClick = onHome, modifier = Modifier.weight(1f).testTag("card_home"))
                 if (canNewGame) {
                     SecondaryButton(stringResource(R.string.new_game), onClick = onNewGame, modifier = Modifier.weight(1f).testTag("card_new_game"))
                 }

@@ -50,5 +50,5 @@ against their specs.
 
 ## 8. Follow-up: two button styles in the result sheets (user request, 2026-12-01)
 - [x] 8.1 Spec and design: Secondary is filled with `tonal` (not outlined); in the sheets Home is secondary (Solved: New Game primary + Home secondary; Lost: Restart primary + Home and New Game secondary)
-- [ ] 8.2 Android: `SecondaryButton` filled tonal; `ResultSheet` uses it for Home; device tests pass; checked on the emulator
+- [x] 8.2 Android: `SecondaryButton` filled tonal; `ResultSheet` uses it for Home; device tests pass; checked on the emulator. 9 device tests pass; Home, Solved and Out of mistakes checked on the Pixel_10 emulator; README screenshots updated
 - [ ] 8.3 iOS: `SecondaryButtonStyle` filled tonal; `ResultSheet` uses it for Home; green in iOS CI

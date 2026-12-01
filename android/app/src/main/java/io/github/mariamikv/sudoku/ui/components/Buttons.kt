@@ -1,6 +1,5 @@
 package io.github.mariamikv.sudoku.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,17 +56,21 @@ fun PrimaryButton(
     }
 }
 
-/** Outlined: New Game next to Resume, and on the Out of mistakes card. */
+/** Filled with `tonal`, same shape as primary: New Game next to Resume, and the result sheets' other actions. */
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val c = LocalSudokuColors.current
-    OutlinedButton(
+    Button(
         onClick = onClick,
         enabled = enabled,
         shape = ButtonShape,
         contentPadding = ButtonPadding,
-        border = BorderStroke(1.5.dp, if (enabled) c.primary else c.disabledBorder),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.primary, disabledContentColor = c.disabledText),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = c.tonal,
+            contentColor = c.primary,
+            disabledContainerColor = c.disabledBackground,
+            disabledContentColor = c.disabledText,
+        ),
         modifier = modifier.heightIn(min = 56.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize), textAlign = TextAlign.Center)
