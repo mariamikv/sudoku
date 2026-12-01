@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// app-shell "Privacy Policy Link": the hosted policy, the same URL as the store
+/// listing. Safari fetches it, so the app makes no network requests itself.
+enum PrivacyPolicy {
+    static let url = URL(string: "https://mariamikv.github.io/sudoku-privacy-policy/")!
+}
+
 /// The theme choice in Settings (app-shell spec, "Theme Preference"). A UI
 /// preference, not a game rule: stored with `@AppStorage`, apart from the save.
 enum ThemePreference: String, CaseIterable {

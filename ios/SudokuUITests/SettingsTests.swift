@@ -1,8 +1,9 @@
 import XCTest
 
-/// app-shell "Settings Sheet", "Theme Preference" and "Privacy Policy Screen":
-/// Home → gear → Dark → relaunch → still Dark; Privacy Policy opens from the
-/// sheet and Back returns to Home.
+/// app-shell "Settings Sheet", "Theme Preference" and "Privacy Policy Link":
+/// Home → gear → Dark → relaunch → still Dark; the Privacy Policy row opens
+/// Safari and the sheet is still open on return. The page itself may not load
+/// on CI; the test only checks the hand-off.
 final class SettingsTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -14,7 +15,7 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["theme_system"].waitForExistence(timeout: XCUIApplication.timeout))
     }
 
-    func testDarkThemeSurvivesRelaunchAndPrivacyOpens() {
+    func testDarkThemeSurvivesRelaunchAndPrivacyOpensSafari() {
         let app = XCUIApplication()
         app.launchArguments = ["-uiTestingResetSave"] // also resets the theme to System
         app.launch()
@@ -34,10 +35,10 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(reopened.buttons["theme_dark"].isSelected)
 
         reopened.buttons["privacy"].tap()
-        XCTAssertTrue(reopened.element("privacy_screen").waitForExistence(timeout: XCUIApplication.timeout))
-        XCTAssertTrue(reopened.staticTexts["Privacy Policy"].exists)
-        screenshot(reopened, "privacy-dark")
-        reopened.buttons["back"].tap()
-        XCTAssertTrue(reopened.buttons["home_new_game"].waitForExistence(timeout: XCUIApplication.timeout))
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: XCUIApplication.timeout))
+        reopened.activate()
+        XCTAssertTrue(reopened.buttons["theme_dark"].waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertTrue(reopened.buttons["theme_dark"].isSelected)
     }
 }

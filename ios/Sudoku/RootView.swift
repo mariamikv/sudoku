@@ -3,16 +3,17 @@ import SwiftUI
 /// Screens pushed over Home (app-shell spec, "Navigation"). Every launch starts on Home.
 enum Route: Hashable {
     case game
-    case privacy
 }
 
-/// The app: Home, Game and Privacy Policy, plus the level sheet (shared by
-/// Home and Game) and the Settings sheet (from Home). The model holds the
-/// game; navigation, open sheets and the theme choice are UI state only.
+/// The app: Home and Game, plus the level sheet (shared by Home and Game) and
+/// the Settings sheet (from Home). Privacy Policy opens the hosted page in the
+/// browser (app-shell "Privacy Policy Link"). The model holds the game;
+/// navigation, open sheets and the theme choice are UI state only.
 struct RootView: View {
     @ObservedObject var model: GameModel
     @State private var path: [Route] = []
     @State private var settingsOpen = false
+    @Environment(\.openURL) private var openURL
     @AppStorage(ThemePreference.storageKey) private var storedTheme = ThemePreference.system.rawValue
 
     private var theme: Binding<ThemePreference> {
@@ -34,8 +35,6 @@ struct RootView: View {
                 switch route {
                 case .game:
                     GameView(model: model, onBack: { path.removeAll() })
-                case .privacy:
-                    PrivacyView(onBack: { path.removeAll() })
                 }
             }
         }
@@ -58,10 +57,7 @@ struct RootView: View {
         .sheet(isPresented: $settingsOpen) {
             SettingsSheet(
                 theme: theme,
-                onPrivacy: {
-                    settingsOpen = false
-                    path = [.privacy]
-                },
+                onPrivacy: { openURL(PrivacyPolicy.url) },
                 onClose: { settingsOpen = false }
             )
             .presentationDetents([.medium, .large])
