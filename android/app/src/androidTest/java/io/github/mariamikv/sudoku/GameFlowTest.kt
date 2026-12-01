@@ -172,47 +172,55 @@ class GameFlowTest {
     fun close() = scenario.close()
 
     /**
-     * game-screen "End-of-Game Cards" (Out of mistakes): the card replaces the
-     * pad, survives recreation, keeps the wrong digits on the board; Restart
-     * plays the same puzzle again; New Game opens the sheet without the
-     * replace warning; Cancel returns to the card.
+     * game-screen "End-of-Game Sheet" (Out of mistakes) and its dismissal: the
+     * sheet replaces the pad and survives recreation; Restart plays the same
+     * puzzle again; New Game opens the level sheet without the warning and
+     * Cancel brings the sheet back; swiping it away leaves the board with its
+     * wrong digits and Restart, New Game and Home below it.
      */
     @Test
     fun loseRestartLoseNewGame() {
         assertEquals("Mistakes: 0 of 3", compose.mistakesText())
         compose.makeThreeMistakes()
-        compose.onNodeWithTag("card_lost").assertIsDisplayed()
+        compose.onNodeWithTag("lost_sheet").assertIsDisplayed()
         compose.onNodeWithTag("card_restart").assertIsDisplayed()
         compose.onNodeWithTag("card_new_game").assertIsDisplayed()
         compose.onNodeWithTag("card_home").assertIsDisplayed()
+        compose.onNodeWithText("3 of 3").assertExists() // Mistakes tile
         assertTrue(compose.onAllNodesWithTag("erase").fetchSemanticsNodes().isEmpty())
-        assertTrue((0 until 81).any { compose.cellDescription(it).contains(", incorrect") })
 
-        // The card comes from the game status, so it is back after recreation.
+        // The sheet comes from the game status, so it is back after recreation.
         scenario.recreate()
-        compose.waitUntilAtLeastOneExists(hasTestTag("card_lost"), TIMEOUT)
+        compose.waitUntilAtLeastOneExists(hasTestTag("lost_sheet"), TIMEOUT)
 
         // Restart: same puzzle, no mistakes, no wrong digits, the pad again.
         val givensBefore = compose.givenCells()
         compose.onNodeWithTag("card_restart").performClick()
         compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
-        compose.waitUntilDoesNotExist(hasTestTag("card_lost"), TIMEOUT)
+        compose.waitUntilDoesNotExist(hasTestTag("lost_sheet"), TIMEOUT)
         compose.onNodeWithTag("erase").assertIsDisplayed()
         assertEquals(givensBefore, compose.givenCells())
 
-        // Lose again; New Game → no warning; Cancel → the card again; then Medium.
+        // Lose again; New Game → no warning; Cancel → the sheet again.
         compose.makeThreeMistakes()
         compose.onNodeWithTag("card_new_game").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
         assertTrue(compose.onAllNodesWithTag("level_warning").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("level_cancel").performClick()
         compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
-        compose.onNodeWithTag("card_lost").assertIsDisplayed()
+        compose.waitUntilAtLeastOneExists(hasTestTag("lost_sheet"), TIMEOUT)
 
-        compose.onNodeWithTag("card_new_game").performClick()
+        // Swipe it away: the board with its wrong digits, and the actions below it.
+        compose.onNodeWithTag("lost_sheet").performTouchInput { swipeDown() }
+        compose.waitUntilDoesNotExist(hasTestTag("lost_sheet"), TIMEOUT)
+        compose.onNodeWithTag("lost_restart").assertIsDisplayed()
+        compose.onNodeWithTag("lost_home").assertIsDisplayed()
+        assertTrue((0 until 81).any { compose.cellDescription(it).contains(", incorrect") })
+
+        compose.onNodeWithTag("lost_new_game").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
         compose.onNodeWithTag("level_medium").performClick()
-        compose.waitUntilDoesNotExist(hasTestTag("card_lost"), TIMEOUT)
+        compose.waitUntilDoesNotExist(hasTestTag("lost_new_game"), TIMEOUT)
         compose.waitUntilDoesNotExist(hasTestTag("generating"), TIMEOUT)
         compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
         assertNotEquals(givensBefore, compose.givenCells())
@@ -271,7 +279,7 @@ class GameFlowTest {
     fun winThenPickHard() {
         compose.solveBoard()
         compose.waitUntilAtLeastOneExists(hasTestTag("solved_sheet"), TIMEOUT)
-        compose.onNodeWithText("Medium · 0 mistakes").assertExists()
+        compose.onNodeWithText("0 of 3").assertExists() // Mistakes tile
         compose.onNodeWithTag("card_home").assertIsDisplayed()
         assertTrue(compose.onAllNodesWithTag("card_restart").fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodesWithTag("erase").fetchSemanticsNodes().isEmpty())
@@ -412,7 +420,7 @@ class GameFlowTest {
                     if (mistakes >= 3 || !isEmptyCell(cell)) break
                 }
             }
-            waitUntilAtLeastOneExists(hasTestTag("card_lost"), TIMEOUT)
+            waitUntilAtLeastOneExists(hasTestTag("lost_sheet"), TIMEOUT)
         }
     }
 }

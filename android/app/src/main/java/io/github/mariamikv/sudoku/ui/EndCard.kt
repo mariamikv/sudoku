@@ -1,6 +1,6 @@
 package io.github.mariamikv.sudoku.ui
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,13 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.mariamikv.sudoku.R
 import io.github.mariamikv.sudoku.core.GameAction
@@ -48,54 +50,36 @@ import io.github.mariamikv.sudoku.ui.theme.Space
 import io.github.mariamikv.sudoku.ui.theme.SudokuType
 
 /**
- * game-screen "End-of-Game Cards": the Out of mistakes result in place of the
- * number pad: Restart (primary), New Game (secondary) and Home, following the
- * core's available actions.
- */
-@Composable
-fun EndCard(
-    snapshot: GameSnapshot,
-    onRestart: () -> Unit,
-    onNewGame: () -> Unit,
-    onHome: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = LocalSudokuColors.current
-    Surface(
-        color = c.surface,
-        contentColor = c.textGiven,
-        shape = RoundedCornerShape(24.dp),
-        shadowElevation = if (c.isDark) 0.dp else 6.dp,
-        border = if (c.isDark) BorderStroke(1.dp, c.rule) else null,
-        modifier = modifier.fillMaxWidth().testTag("card_lost"),
-    ) {
-        ResultContent(snapshot, onRestart, onNewGame, onHome)
-    }
-}
-
-/**
- * game-screen "Solved Sheet": the Solved result in a modal bottom sheet over
- * the frozen board: New Game (primary) and Home. Swipe, scrim or Back close it
- * ([onDismiss]). Opening it announces the result and moves focus to New Game.
+ * game-screen "End-of-Game Sheet": the result in a modal bottom sheet over the
+ * frozen board. Solved: New Game (primary) and Home. Out of mistakes: Restart
+ * (primary), New Game and Home. Buttons follow the core's available actions.
+ * Swipe, scrim or Back close it ([onDismiss]). A win is announced and focus
+ * moves to New Game.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SolvedSheet(
+fun ResultSheet(
     snapshot: GameSnapshot,
+    onRestart: () -> Unit,
     onNewGame: () -> Unit,
     onHome: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val c = LocalSudokuColors.current
-    val newGameFocus = remember { FocusRequester() }
+    val won = snapshot.status == GameStatus.WON
+    val primaryFocus = remember { FocusRequester() }
     val view = LocalView.current
     val level = difficultyLabel(snapshot.difficulty)
     val mistakes = snapshot.mistakes.toInt()
-    val announcement = pluralStringResource(R.plurals.solved_announcement, mistakes, level, mistakes)
+    val announcement = if (won) {
+        pluralStringResource(R.plurals.solved_announcement, mistakes, level, mistakes)
+    } else {
+        stringResource(R.string.lost_announcement, level)
+    }
     LaunchedEffect(Unit) {
         @Suppress("DEPRECATION") // still the way to send a one-off announcement
         view.announceForAccessibility(announcement)
-        runCatching { newGameFocus.requestFocus() }
+        runCatching { primaryFocus.requestFocus() }
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -104,50 +88,31 @@ fun SolvedSheet(
         containerColor = c.surface,
         contentColor = c.textGiven,
         scrimColor = c.scrim,
-        modifier = Modifier.testTag("solved_sheet"),
+        modifier = Modifier.testTag(if (won) "solved_sheet" else "lost_sheet"),
     ) {
-        Box(Modifier.navigationBarsPadding()) {
-            ResultContent(snapshot, onRestart = {}, onNewGame, onHome, newGameFocus)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(start = Space.s5, end = Space.s5, top = Space.s1, bottom = Space.s6),
+            verticalArrangement = Arrangement.spacedBy(Space.s5),
+        ) {
+            ResultHeader(snapshot)
+            ResultTiles(snapshot)
+            ResultButtons(snapshot, onRestart, onNewGame, onHome, primaryFocus)
         }
     }
 }
 
-/** After the Solved sheet is dismissed: New Game and Home in place of the number pad. */
+/** Status mark beside the title and a one-line summary. */
 @Composable
-fun WonActions(onNewGame: () -> Unit, onHome: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
-        TextAction(stringResource(R.string.home), onClick = onHome, modifier = Modifier.weight(1f).testTag("won_home"))
-        TonalButton(stringResource(R.string.new_game), onClick = onNewGame, modifier = Modifier.weight(1f).testTag("won_new_game"))
-    }
-}
-
-/** Status mark, title, level and mistakes, then the buttons for the core's actions plus Home. */
-@Composable
-private fun ResultContent(
-    snapshot: GameSnapshot,
-    onRestart: () -> Unit,
-    onNewGame: () -> Unit,
-    onHome: () -> Unit,
-    newGameFocus: FocusRequester? = null,
-) {
+private fun ResultHeader(snapshot: GameSnapshot) {
     val c = LocalSudokuColors.current
     val won = snapshot.status == GameStatus.WON
     val accent = if (won) c.success else c.error
-    val level = difficultyLabel(snapshot.difficulty)
-    val mistakes = snapshot.mistakes.toInt()
-    val summary = pluralStringResource(R.plurals.card_summary, mistakes, level, mistakes)
-    val canRestart = GameAction.RESTART in snapshot.actions
-    val canNewGame = GameAction.NEW_GAME in snapshot.actions
-
-    Column(
-        Modifier.padding(start = 20.dp, end = 20.dp, top = if (won) Space.s2 else 24.dp, bottom = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(
-            Modifier.size(48.dp).border(2.dp, accent, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
+        Box(Modifier.size(48.dp).border(2.dp, accent, CircleShape), contentAlignment = Alignment.Center) {
             Icon(
                 painterResource(if (won) R.drawable.ic_check else R.drawable.ic_close),
                 contentDescription = null,
@@ -155,41 +120,103 @@ private fun ResultContent(
                 modifier = Modifier.size(26.dp),
             )
         }
-        Text(
-            stringResource(if (won) R.string.solved_title else R.string.lost_title),
-            style = SudokuType.cardTitle,
-            color = accent,
-            modifier = Modifier.padding(top = Space.s2).semantics { heading() },
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(if (won) R.string.solved_title else R.string.lost_title),
+                style = SudokuType.cardTitle,
+                color = accent,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                stringResource(if (won) R.string.solved_summary else R.string.lost_summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.textMuted,
+            )
+        }
+    }
+}
+
+/** Two equal tiles: Level and Mistakes. */
+@Composable
+private fun ResultTiles(snapshot: GameSnapshot) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
+        ResultTile(stringResource(R.string.result_level), difficultyLabel(snapshot.difficulty), Modifier.weight(1f))
+        ResultTile(
+            stringResource(R.string.result_mistakes),
+            stringResource(R.string.result_mistakes_value, snapshot.mistakes.toInt(), snapshot.maxMistakes.toInt()),
+            Modifier.weight(1f),
         )
-        Text(
-            summary,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = MaterialTheme.typography.bodyMedium.fontSize * 1.07f),
-            color = c.textMuted,
-            modifier = Modifier.padding(bottom = 14.dp),
-        )
-        val full = Modifier.fillMaxWidth()
+    }
+}
+
+@Composable
+private fun ResultTile(label: String, value: String, modifier: Modifier) {
+    val c = LocalSudokuColors.current
+    Column(
+        modifier
+            .background(c.note, RoundedCornerShape(Radius.key))
+            .padding(horizontal = Space.s4, vertical = Space.s3),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = c.textMuted)
+        Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+    }
+}
+
+/** The primary action full width, the others side by side below it. */
+@Composable
+private fun ResultButtons(
+    snapshot: GameSnapshot,
+    onRestart: () -> Unit,
+    onNewGame: () -> Unit,
+    onHome: () -> Unit,
+    primaryFocus: FocusRequester,
+) {
+    val won = snapshot.status == GameStatus.WON
+    val canRestart = GameAction.RESTART in snapshot.actions
+    val canNewGame = GameAction.NEW_GAME in snapshot.actions
+    val primary = Modifier.fillMaxWidth().focusRequester(primaryFocus)
+    Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
         if (won) {
             if (canNewGame) {
-                PrimaryButton(
-                    stringResource(R.string.new_game),
-                    onClick = onNewGame,
-                    modifier = full
-                        .then(if (newGameFocus != null) Modifier.focusRequester(newGameFocus) else Modifier)
-                        .testTag("card_new_game"),
-                )
+                PrimaryButton(stringResource(R.string.new_game), onClick = onNewGame, modifier = primary.testTag("card_new_game"))
             }
+            TextAction(stringResource(R.string.home), onClick = onHome, modifier = Modifier.fillMaxWidth().testTag("card_home"))
         } else {
             if (canRestart) {
-                PrimaryButton(stringResource(R.string.restart), onClick = onRestart, modifier = full.testTag("card_restart"))
+                PrimaryButton(stringResource(R.string.restart), onClick = onRestart, modifier = primary.testTag("card_restart"))
             }
-            if (canNewGame) {
-                SecondaryButton(
-                    stringResource(R.string.new_game),
-                    onClick = onNewGame,
-                    modifier = full.padding(top = Space.s2).testTag("card_new_game"),
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s3), verticalAlignment = Alignment.CenterVertically) {
+                TextAction(stringResource(R.string.home), onClick = onHome, modifier = Modifier.weight(1f).testTag("card_home"))
+                if (canNewGame) {
+                    SecondaryButton(stringResource(R.string.new_game), onClick = onNewGame, modifier = Modifier.weight(1f).testTag("card_new_game"))
+                }
             }
         }
-        TextAction(stringResource(R.string.home), onClick = onHome, modifier = full.testTag("card_home"))
+    }
+}
+
+/**
+ * After the end-of-game sheet is dismissed: the same actions in place of the
+ * number pad. Won: Home and New Game. Lost: Restart and New Game, Home below.
+ */
+@Composable
+fun EndActions(snapshot: GameSnapshot, onRestart: () -> Unit, onNewGame: () -> Unit, onHome: () -> Unit) {
+    val won = snapshot.status == GameStatus.WON
+    val prefix = if (won) "won" else "lost"
+    Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s3), verticalAlignment = Alignment.CenterVertically) {
+            if (won) {
+                TextAction(stringResource(R.string.home), onClick = onHome, modifier = Modifier.weight(1f).testTag("won_home"))
+            } else if (GameAction.RESTART in snapshot.actions) {
+                TextAction(stringResource(R.string.restart), onClick = onRestart, modifier = Modifier.weight(1f).testTag("lost_restart"))
+            }
+            if (GameAction.NEW_GAME in snapshot.actions) {
+                TonalButton(stringResource(R.string.new_game), onClick = onNewGame, modifier = Modifier.weight(1f).testTag("${prefix}_new_game"))
+            }
+        }
+        if (!won) {
+            TextAction(stringResource(R.string.home), onClick = onHome, modifier = Modifier.fillMaxWidth().testTag("lost_home"))
+        }
     }
 }
