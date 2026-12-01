@@ -9,6 +9,10 @@
 /android/build/
 /android/app/build/
 /android/local.properties
+# Release signing: the upload key and its passwords stay out of git.
+/android/keystore.properties
+*.jks
+*.keystore
 /android/.idea/
 /android/captures/
 /android/.cxx/

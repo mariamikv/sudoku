@@ -52,3 +52,6 @@ against their specs.
 - [x] 8.1 Spec and design: Secondary is filled with `tonal` (not outlined); in the sheets Home is secondary (Solved: New Game primary + Home secondary; Lost: Restart primary + Home and New Game secondary)
 - [x] 8.2 Android: `SecondaryButton` filled tonal; `ResultSheet` uses it for Home; device tests pass; checked on the emulator. 9 device tests pass; Home, Solved and Out of mistakes checked on the Pixel_10 emulator; README screenshots updated
 - [ ] 8.3 iOS: `SecondaryButtonStyle` filled tonal; `ResultSheet` uses it for Home; green in iOS CI
+
+## 9. Follow-up: store release prep (user request, 2026-12-01)
+- [x] 9.1 Android: release signing from a git-ignored `android/keystore.properties` (or `SUDOKU_UPLOAD_*` environment variables for CI); without it, `bundleRelease` still builds an unsigned AAB. Verified with a throwaway key: the signed AAB passes `jarsigner -verify`; README explains how to create the upload key (2026-12-01): `uploadKey` + `signingConfigs.upload` in `app/build.gradle.kts`, `keystore.properties.example`, `.gitignore` (`keystore.properties`, `*.jks`, `*.keystore`), "Release build" in `android/README.md`. Checked: signed with a throwaway key → `jar verified`, signer = the test key; no config → `jar is unsigned`; one value only → build fails naming the missing three; unit tests pass

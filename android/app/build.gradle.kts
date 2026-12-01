@@ -1,3 +1,4 @@
+import java.util.Properties
 import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
@@ -5,6 +6,36 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+// ---------------------------------------------------------------------------
+// Release signing (Play upload key). The key and its passwords never go into
+// git. They come from android/keystore.properties (git-ignored; see
+// keystore.properties.example) or, for CI, from SUDOKU_UPLOAD_* environment
+// variables. Without them, release builds are unsigned (fine for local checks;
+// Play rejects them).
+// ---------------------------------------------------------------------------
+
+val uploadKey: Map<String, String>? = run {
+    val file = rootDir.resolve("keystore.properties")
+    val props = Properties().apply { if (file.exists()) file.inputStream().use(::load) }
+    fun value(prop: String, env: String): String? =
+        System.getenv(env)?.takeIf { it.isNotBlank() } ?: props.getProperty(prop)?.takeIf { it.isNotBlank() }
+    val values = mapOf(
+        "storeFile" to value("storeFile", "SUDOKU_UPLOAD_STORE_FILE"),
+        "storePassword" to value("storePassword", "SUDOKU_UPLOAD_STORE_PASSWORD"),
+        "keyAlias" to value("keyAlias", "SUDOKU_UPLOAD_KEY_ALIAS"),
+        "keyPassword" to value("keyPassword", "SUDOKU_UPLOAD_KEY_PASSWORD"),
+    )
+    when {
+        values.values.all { it == null } -> null
+        values.values.any { it == null } -> error(
+            "Release signing is half configured. Missing: " +
+                values.filterValues { it == null }.keys.joinToString() +
+                " (android/keystore.properties or SUDOKU_UPLOAD_* variables).",
+        )
+        else -> values.mapValues { it.value!! }
+    }
 }
 
 android {
@@ -24,8 +55,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (uploadKey != null) {
+            create("upload") {
+                // A relative path is resolved against android/, where keystore.properties lives.
+                storeFile = rootDir.resolve(uploadKey.getValue("storeFile"))
+                storePassword = uploadKey.getValue("storePassword")
+                keyAlias = uploadKey.getValue("keyAlias")
+                keyPassword = uploadKey.getValue("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("upload")
             // R8 is off for the MVP. Enabling it needs keep rules for JNA and the UniFFI bindings.
             isMinifyEnabled = false
         }
