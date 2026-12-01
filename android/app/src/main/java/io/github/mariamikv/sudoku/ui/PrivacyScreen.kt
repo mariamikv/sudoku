@@ -32,7 +32,7 @@ import io.github.mariamikv.sudoku.ui.theme.Space
 /**
  * app-shell "Privacy Policy Screen": the app collects nothing, makes no
  * network requests, and keeps only the game save and the theme choice on the
- * device. The date and contact address are filled in before release.
+ * device. Effective date and contact address are final (task 6.3).
  */
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) {

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// app-shell "Privacy Policy Screen": the app collects nothing, makes no
 /// network requests, and keeps only the game save and the theme choice on the
-/// device. The date and contact address are filled in before release.
+/// device. Effective date and contact address are final (task 6.3).
 struct PrivacyView: View {
     let onBack: () -> Void
 
@@ -24,7 +24,7 @@ struct PrivacyView: View {
                     Text("Privacy Policy")
                         .font(SudokuType.screenTitle)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Effective [DATE]")
+                    Text("Effective 2026.12.01")
                         .font(SudokuType.secondary)
                         .foregroundColor(Palette.textMuted.color)
                     Text("Sudoku collects no data. It works fully offline and keeps your progress only on this device.")
@@ -37,7 +37,7 @@ struct PrivacyView: View {
                         "What stays on your device",
                         "Your current game and your theme choice are saved in the app’s private storage so you can pick up where you left off. Deleting the app removes them."
                     )
-                    section("Contact", "Questions: [CONTACT EMAIL]")
+                    section("Contact", "Questions: mariamikvant@gmail.com")
                 }
                 .frame(maxWidth: 680, alignment: .leading)
                 .padding(.horizontal, Space.s5)
