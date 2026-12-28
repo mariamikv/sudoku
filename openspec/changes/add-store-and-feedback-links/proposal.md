@@ -29,7 +29,7 @@ in Settings has only the Privacy Policy row, and the full description uses about
 
 ### Out of scope
 iOS: there is no App Store listing yet, so Rate and Share have nothing to open. The iOS rows are
-task 4.1, to do once the App Store ID exists.
+task 5.1, to do once the App Store ID exists.
 
 ## Impact
 - Affected specs: `app-shell` (one modified requirement, three added).

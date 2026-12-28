@@ -10,5 +10,9 @@ delta modifies its spec).
 ## 3. Store listing
 - [x] 3.1 Fuller Google Play description in `store/google-play/listing.md`, within Play's limits, with only claims the app keeps. Full description 2,410 characters (was about 1,340), short description 78. New: how to play, new puzzles offline, accessibility, contact. Corrected: the old text promised "large text up to 200%", but the board and number pad keep their size. Editing rules added to `listing.md`. Still to paste into Play Console by hand, together with the release that has the Send feedback row
 
-## 4. Later
-- [ ] 4.1 iOS: the same three rows once the app has an App Store ID (Rate and Share need the listing URL)
+## 4. Release 0.2.0 (user request, 2026-12-28)
+- [x] 4.1 Privacy Policy page says what we receive when a player emails feedback, with a new effective date (repo `mariamikv/sudoku-privacy-policy`). Section "If you email us", effective 2026.12.28, commit `2a597d1` there; checked on the live page
+- [ ] 4.2 Android `versionCode` 2, `versionName` 0.2.0; `bundleRelease` signed with the same upload key as version code 1
+
+## 5. Later
+- [ ] 5.1 iOS: the same three rows once the app has an App Store ID (Rate and Share need the listing URL)
