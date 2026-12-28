@@ -1,5 +1,7 @@
 package io.github.mariamikv.sudoku.ui
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,14 +47,18 @@ import io.github.mariamikv.sudoku.ui.theme.Space
 
 /**
  * app-shell "Settings Sheet": the theme (System / Light / Dark, a radio group
- * with a check mark on the choice) and a Privacy Policy row. The theme
- * applies at once. Close, the scrim, a swipe down or Back close the sheet.
+ * with a check mark on the choice) and the About rows, which hand over to other
+ * apps. The theme applies at once. Close, the scrim, a swipe down or Back close
+ * the sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
     theme: ThemePreference,
     onTheme: (ThemePreference) -> Unit,
+    onRate: () -> Unit,
+    onShare: () -> Unit,
+    onFeedback: () -> Unit,
     onPrivacy: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -96,28 +102,38 @@ fun SettingsSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
                 SectionLabel(stringResource(R.string.about))
-                Surface(
-                    onClick = onPrivacy,
-                    shape = RoundedCornerShape(16.dp),
-                    color = c.raised,
-                    border = BorderStroke(1.dp, c.rule),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("privacy"),
-                ) {
-                    Row(
-                        Modifier.padding(start = Space.s4, end = Space.s3, top = Space.s3, bottom = Space.s3),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Space.s3),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = c.textMuted, modifier = Modifier.size(22.dp))
-                        Text(
-                            stringResource(R.string.privacy_policy),
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = c.textMuted)
-                    }
-                }
+                AboutRow(R.drawable.ic_star, R.string.rate_app, "rate", onRate)
+                AboutRow(R.drawable.ic_share, R.string.share_app, "share", onShare)
+                AboutRow(R.drawable.ic_mail, R.string.send_feedback, "feedback", onFeedback)
+                AboutRow(R.drawable.ic_shield, R.string.privacy_policy, "privacy", onPrivacy)
             }
+        }
+    }
+}
+
+/** One About row: icon, label and chevron on a raised card. */
+@Composable
+private fun AboutRow(@DrawableRes icon: Int, @StringRes label: Int, tag: String, onClick: () -> Unit) {
+    val c = LocalSudokuColors.current
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = c.raised,
+        border = BorderStroke(1.dp, c.rule),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag),
+    ) {
+        Row(
+            Modifier.padding(start = Space.s4, end = Space.s3, top = Space.s3, bottom = Space.s3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.s3),
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = c.textMuted, modifier = Modifier.size(22.dp))
+            Text(
+                stringResource(label),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                modifier = Modifier.weight(1f),
+            )
+            Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = c.textMuted)
         }
     }
 }

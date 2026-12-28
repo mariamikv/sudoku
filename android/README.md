@@ -62,6 +62,7 @@ fails the build and names the missing values. Raise `versionCode` in
 | `ui/GameScreen.kt` | Layout (portrait column / landscape side-by-side), header, popups, error feedback |
 | `ui/Board.kt` | 9×9 grid, highlights, red wrong-digit flash, accessibility labels |
 | `ui/NumberPad.kt` | 1–9 keys with remaining counts |
+| `ui/AboutLinks.kt` | Settings → About rows: Play listing, share sheet, feedback email |
 | `ui/Haptics.kt` | `REJECT` haptic on a mistake, a 150 ms buzz on the third |
 
 ## Behaviour (spec: `openspec/changes/add-mvp-sudoku-game/specs/game-screen`)

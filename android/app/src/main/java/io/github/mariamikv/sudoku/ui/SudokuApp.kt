@@ -25,9 +25,9 @@ import kotlinx.serialization.Serializable
 
 /**
  * The app: Home and Game, plus the level sheet (shared by Home and Game) and the
- * Settings sheet (from Home). Privacy Policy opens the hosted page in the
- * browser. The view models hold the game and the theme choice; navigation and
- * which sheet is open are UI state only.
+ * Settings sheet (from Home). The About rows in Settings open other apps (the
+ * Play Store, the share sheet, email, the browser). The view models hold the
+ * game and the theme choice; navigation and which sheet is open are UI state only.
  */
 @Composable
 fun SudokuApp(
@@ -68,6 +68,9 @@ fun SudokuApp(
         SettingsSheet(
             theme = theme,
             onTheme = settings::setTheme,
+            onRate = { openPlayListing(context) },
+            onShare = { shareApp(context) },
+            onFeedback = { sendFeedback(context) },
             onPrivacy = { openPrivacyPolicy(context) },
             onClose = { settingsOpen = false },
         )

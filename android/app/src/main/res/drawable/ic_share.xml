@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Share (Share the app row, 22dp in use, 1.8 stroke). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M20.5,5.5a2.5,2.5 0,1 1,-5 0a2.5,2.5 0,1 1,5 0z M8.5,12a2.5,2.5 0,1 1,-5 0a2.5,2.5 0,1 1,5 0z M20.5,18.5a2.5,2.5 0,1 1,-5 0a2.5,2.5 0,1 1,5 0z M8.2,10.8l7.6,-4.1 M8.2,13.2l7.6,4.1"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

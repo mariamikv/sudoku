@@ -42,6 +42,8 @@ Top row: Android (Pixel emulator). Bottom row: iOS simulator screenshots from CI
   but not the board, and it works in portrait and landscape, down to the iPhone SE.
 - **Private.** No accounts, ads, analytics or network access; see the in-app Privacy
   Policy.
+- **Easy to rate, share or write to us** (Android). Rows in Settings open Google Play,
+  the system share sheet or an email draft. The app never asks for a rating on its own.
 
 ## How the difficulty is decided
 

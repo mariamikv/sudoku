@@ -18,6 +18,12 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="about">About</string>
+    <string name="rate_app">Rate the app</string>
+    <string name="share_app">Share the app</string>
+    <string name="share_text">Try this calm, offline Sudoku with no ads: %1$s</string>
+    <string name="send_feedback">Send feedback</string>
+    <string name="feedback_subject">Sudoku feedback (version %1$s)</string>
+    <string name="feedback_no_email_app">No email app found. Write to %1$s</string>
     <string name="privacy_policy">Privacy Policy</string>
     <string name="home_resume">Resume</string>
     <string name="home_resume_progress">%1$s · %2$d of 81 filled</string>
