@@ -14,37 +14,64 @@ Sudoku: Paper & Ink
 ## Short description (max 80)
 
 ```
-Calm, offline Sudoku. Three fair levels, no ads, no tracking, progress saved.
+Classic offline Sudoku puzzles: Easy, Medium and Hard. No ads, nothing to buy.
 ```
 
 ## Full description (max 4000)
 
 ```
-A quiet Sudoku that looks like ink on paper. No ads, no accounts, no internet needed. Just you and the puzzle.
+Sudoku: Paper & Ink is a quiet, classic Sudoku that looks like ink on paper. Pick a level, fill the 9×9 grid and take all the time you need. There is no timer, there are no ads, and there is nothing to buy.
+
+HOW TO PLAY
+Fill every row, column and 3×3 box with the numbers 1 to 9, using each number once. Tap a cell, then tap a number. Matching numbers light up on the board, and the number pad shows how many of each are left to place. New to Sudoku? Start with Easy.
 
 THREE FAIR LEVELS
-Easy, Medium and Hard are graded by how a person solves them, not by counting clues. Every puzzle is checked by a human-style solver, so its level is the hardest technique you actually need:
-• Easy: singles only. A gentle warm-up.
+The level is not a guess based on how many clues you get. The app solves each puzzle step by step, the way a person would, and grades it by the hardest technique it takes:
+• Easy: one number at a time. A gentle warm-up or a short break.
 • Medium: pairs and locked candidates. Some steps need planning.
 • Hard: triples, X-Wing, Swordfish or XY-Wing. Slow, careful logic.
-No puzzle ever needs guessing, and every puzzle has exactly one solution.
+Every puzzle has exactly one solution, and you never have to guess.
+
+NEW PUZZLES, ALWAYS OFFLINE
+Your phone creates each Sudoku puzzle in a moment, so you never run out. Everything works offline: on a plane, on the train or anywhere without a signal.
 
 THREE MISTAKES
-A wrong digit stays on the board, marked in red, until you erase or replace it. The third mistake ends the game. Restart the same puzzle or start a new one at any level.
+A wrong number stays on the board, clearly marked, until you erase or replace it. The third mistake ends the game. Restart the same puzzle to try again, or start a new one at any level.
 
-NEVER LOSE PROGRESS
-Every move is saved on the spot. Close the app, switch phones off, update it: your game is waiting on the Home screen with Resume.
+PICK UP WHERE YOU LEFT OFF
+Every move is saved as you make it. Close the app or restart your phone, then tap Resume to carry on with the same board.
 
-MADE TO BE COMFORTABLE
-• Light, dark or system theme
-• Clear highlights for the selected row, column, box and matching digits
-• Number pad shows how many of each digit are left
-• Works in portrait and landscape
-• Spoken labels for TalkBack, large text up to 200%, right-to-left layouts
+COMFORTABLE FOR LONG SESSIONS
+• Light theme, dark theme, or follow your phone
+• Calm paper colors with strong contrast
+• Highlights for the selected row, column, box and matching numbers
+• Portrait and landscape
+
+ACCESSIBILITY
+• TalkBack reads each cell: row, column, number, and whether it is wrong
+• Wrong numbers are underlined and hatched as well as red, so color is never the only sign
+• Menus and messages follow your phone's text size, up to 200%
+• Animations turn off when you remove them in your phone's settings
+• Works with a keyboard: arrow keys, 1 to 9 and Backspace
 
 PRIVATE BY DESIGN
-The app collects nothing. No ads, no analytics, no sign-in, no internet permission. Your game stays on your device.
+The app collects nothing. No account, no analytics, no tracking, and it never asks for internet access. Your game is saved on your phone, not on a server.
+
+TELL US WHAT YOU THINK
+Have an idea or found a problem? Open Settings and tap Send feedback, or write to mariamikvant@gmail.com.
+
+A calm brain game and a real logic puzzle, one number at a time.
 ```
+
+2,410 characters. Rules for edits:
+
+- Claim only what the app does. Puzzles are checked by a human-*style* solver in the code, not by
+  people, so never write "human-checked".
+- Use search words (classic Sudoku, offline, puzzle, brain game, logic puzzle) once or twice where
+  they read naturally. Google Play rejects repeated or unrelated keywords, and ranking claims such
+  as "best" or "#1".
+- "Open Settings and tap Send feedback" needs the app version that has that row. Publish this text
+  together with that release, or leave the sentence out until then.
 
 ## Category and tags
 
