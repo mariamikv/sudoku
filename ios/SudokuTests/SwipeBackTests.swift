@@ -14,18 +14,16 @@ final class SwipeBackTests: XCTestCase {
 
     /// Swiping on an empty stack can freeze a `UINavigationController`.
     func testMayNotStartOnTheFirstScreen() throws {
-        let (window, nav, helper) = try show(screens: 1)
+        let (window, nav, _) = try show(screens: 1)
         defer { window.isHidden = true }
-        XCTAssertTrue(nav.interactivePopGestureRecognizer?.delegate === helper)
         XCTAssertFalse(try mayStart(nav))
     }
 
     func testMayNotStartWhileAnotherScreenIsMovingIn() throws {
-        let (window, nav, helper) = try show(screens: 2)
+        let (window, nav, _) = try show(screens: 2)
         defer { window.isHidden = true }
         nav.pushViewController(UIViewController(), animated: true)
         XCTAssertNotNil(nav.transitionCoordinator, "the push is still running")
-        XCTAssertTrue(nav.interactivePopGestureRecognizer?.delegate === helper)
         XCTAssertFalse(try mayStart(nav))
     }
 
@@ -33,7 +31,6 @@ final class SwipeBackTests: XCTestCase {
         let (window, nav, helper) = try show(screens: 2)
         defer { window.isHidden = true }
         let swipe = try XCTUnwrap(nav.interactivePopGestureRecognizer)
-        XCTAssertTrue(swipe.delegate === helper)
 
         nav.popViewController(animated: false)
         spin { swipe.delegate !== helper }
@@ -42,7 +39,8 @@ final class SwipeBackTests: XCTestCase {
     }
 
     /// A visible stack with its bar hidden. The last screen holds the helper,
-    /// as the game screen does. Returns once the helper has taken over (or 5 s).
+    /// as the game screen does. Returns once the helper has taken over; without
+    /// that check the system's own delegate could answer in its place.
     private func show(screens count: Int) throws -> (UIWindow, UINavigationController, SwipeBackController) {
         var scene: UIWindowScene? {
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
@@ -63,6 +61,7 @@ final class SwipeBackTests: XCTestCase {
         window.rootViewController = nav
         window.isHidden = false
         spin { nav.interactivePopGestureRecognizer?.delegate === helper }
+        XCTAssertTrue(nav.interactivePopGestureRecognizer?.delegate === helper, "the helper has not taken over")
         return (window, nav, helper)
     }
 
