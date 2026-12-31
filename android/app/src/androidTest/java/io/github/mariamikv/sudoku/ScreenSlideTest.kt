@@ -135,6 +135,19 @@ class ScreenSlideTest {
     }
 
     @Test
+    fun backSwipeFinishedSlidesOnFromTheFinger() {
+        launchOnHome()
+        openGame()
+        swipeBackTo(0.5f, BackEventCompat.EDGE_LEFT)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.mainClock.advanceTimeBy(2 * FRAME)
+        assertBetween(0.48f, 0.95f, gameOffset())
+        settle()
+        assertTrue("the game is gone", !exists("board"))
+        assertEquals(homeRest, left("home_resume"), 1f)
+    }
+
+    @Test
     fun reducedMotionSwitchesAtOnce() = withAnimationsOff {
         launchOnHome()
         tapAndStopAfter("home_resume", 3 * FRAME)

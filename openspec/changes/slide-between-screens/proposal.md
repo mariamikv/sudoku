@@ -16,11 +16,12 @@ Seen on the Pixel_10 emulator (2026-12-31):
 - **visual-design:** the motion list gets the screen slide. With reduced motion screens switch at once.
 
 ### Out of scope
-- iOS: it already uses the system's push and swipe-back.
+- iOS: it already uses the system's push. It has no swipe-back, because the game screen hides the
+  navigation bar (`redesign-paper-and-ink` task 5.2); that is a separate piece of work.
 - The Settings, level and end-of-game sheets, and the game itself.
 
 ## Impact
-- Affected specs: `app-shell` (one requirement added), `visual-design` (Motion modified).
-- Affected code: Android `ui/SudokuApp.kt`, new `ui/ScreenSlide.kt`, new `ScreenSlideTest`. No
-  core, FFI or iOS changes, no new dependencies.
+- Affected specs: `app-shell` (two requirements added), `visual-design` (Motion modified).
+- Affected code: Android `ui/SudokuApp.kt`, new `ui/ScreenSlide.kt`, the manifest (back gesture
+  opt-in), new `ScreenSlideTest`. No core, FFI or iOS changes, no new dependencies.
 - Sequencing: builds on the specs added by `redesign-paper-and-ink`, so archive that change first.
