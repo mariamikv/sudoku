@@ -10,5 +10,5 @@ its `app-shell` spec).
 - [~] 2.3 VoiceOver escape on the game screen calls `onBack`. Written; only the check by hand in 3.2 can show that it works
 
 ## 3. Check
-- [ ] 3.1 iOS CI green on the change branch
+- [x] 3.1 iOS CI green on the change branch. Run 52978155763 on `9b543d3` (iOS 26): 34 unit and 20 UI tests, and the 3 layout tests on the small simulator, in 30 minutes. The run before failed once in the landscape test, which asked about a cell in the middle of the rotation; it now waits for the landscape layout first
 - [ ] 3.2 Owner checks on an iPhone: how the swipe feels, and the VoiceOver escape gesture (two-finger Z) with the focus on a board cell, on the header and on a number key; each goes Home. If one does not, make the game screen an accessibility container (`.accessibilityElement(children: .contain)`) before the action
