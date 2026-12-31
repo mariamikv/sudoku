@@ -1,7 +1,7 @@
 import XCTest
 
 /// MVP task 7.8: Restart mid-game, the win popup, and restoring the game
-/// after the app is closed and reopened.
+/// after the app is closed and reopened. Also app-shell "Swipe Back on iOS".
 final class FlowTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -57,6 +57,48 @@ final class FlowTests: XCTestCase {
         reopened.launch()
         XCTAssertTrue(reopened.buttons["home_new_game"].waitForExistence(timeout: XCUIApplication.timeout))
         XCTAssertFalse(reopened.buttons["home_resume"].exists)
+    }
+
+    /// Resume sets the same path again, so it opens nothing if the swipe left
+    /// the old path behind. The swipe on Home must not disturb that either.
+    func testSwipeBackGoesHomeAndResumeOpensTheSameBoard() {
+        let app = XCUIApplication.launchFresh()
+        app.makeOneMistake()
+        let board = app.boardLabels()
+
+        app.swipeBack()
+        XCTAssertTrue(app.buttons["home_resume"].waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertTrue(app.waitForAbsence(of: app.cell(0), timeout: 5), "the game screen is gone")
+
+        app.swipeBack() // nothing to go back to on Home
+        app.buttons["home_resume"].tap()
+        XCTAssertTrue(app.cell(0).waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertEqual(app.mistakesText, "Mistakes: 1 of 3")
+        XCTAssertEqual(app.boardLabels(), board)
+
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.waitForAbsence(of: app.cell(0), timeout: 5), "the reopened game still responds")
+    }
+
+    func testSwipeBackLetGoEarlyKeepsTheGame() throws {
+        let app = XCUIApplication.launchFresh()
+        let selected = app.cell(try XCTUnwrap((0..<81).first(where: app.isEmpty)))
+        selected.tap()
+        app.waitUntil { selected.label.hasSuffix(", selected") }
+        let cells = (0..<81).map { app.cell($0).label }
+
+        app.swipeBack(reach: 0.25)
+        XCTAssertTrue(app.waitForAbsence(of: app.buttons["home_resume"], timeout: 5), "still on the game screen")
+        XCTAssertEqual((0..<81).map { app.cell($0).label }, cells, "same digits, same selected cell")
+
+        app.swipeBack()
+        XCTAssertTrue(app.buttons["home_resume"].waitForExistence(timeout: XCUIApplication.timeout))
+    }
+
+    func testSwipeBackStartsAtTheRightEdgeInRightToLeft() {
+        let app = XCUIApplication.launchFresh(XCUIApplication.rightToLeft)
+        app.swipeBack(fromTheRight: true)
+        XCTAssertTrue(app.buttons["home_resume"].waitForExistence(timeout: XCUIApplication.timeout))
     }
 }
 

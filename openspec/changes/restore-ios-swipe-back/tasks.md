@@ -2,10 +2,10 @@ Prerequisite: `redesign-paper-and-ink` is archived before this change is archive
 its `app-shell` spec).
 
 ## 1. Record the change
-- [ ] 1.1 Proposal, design, spec delta and tasks; `openspec validate restore-ios-swipe-back --strict` passes; the owner approves the design
+- [x] 1.1 Proposal, design, spec delta and tasks; `openspec validate restore-ios-swipe-back --strict` passes; the owner approved the design (2026-12-31)
 
 ## 2. iOS
-- [ ] 2.1 Tests first, red in iOS CI: `SwipeBackTests` (when a swipe may start, delegate given back) and three `FlowTests` (swipe back and Resume, let go early, right-to-left)
+- [~] 2.1 Tests first, red in iOS CI: `SwipeBackTests` (when a swipe may start, delegate given back) and three `FlowTests` (swipe back and Resume, let go early, right-to-left). Written, with an empty `SwipeBackController` so they compile; not run yet
 - [ ] 2.2 `SwipeBack.swift`, used by `GameView`; the tests from 2.1 pass
 - [ ] 2.3 VoiceOver escape on the game screen calls `onBack`
 
