@@ -20,6 +20,9 @@ struct GameView: View {
         .foregroundColor(Palette.textGiven.color)
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
+        // Hiding the bar turns the system's swipe back off; this lets it start again.
+        .background(SwipeBack())
+        .accessibilityAction(.escape, onBack)
     }
 }
 

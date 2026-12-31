@@ -5,7 +5,7 @@ its `app-shell` spec).
 - [x] 1.1 Proposal, design, spec delta and tasks; `openspec validate restore-ios-swipe-back --strict` passes; the owner approved the design (2026-12-31)
 
 ## 2. iOS
-- [~] 2.1 Tests first, red in iOS CI: `SwipeBackTests` (when a swipe may start, delegate given back) and three `FlowTests` (swipe back and Resume, let go early, right-to-left). Written, with an empty `SwipeBackController` so they compile; not run yet
+- [x] 2.1 Tests first, red in iOS CI: `SwipeBackTests` (when a swipe may start, delegate given back) and three `FlowTests` (swipe back and Resume, let go early, right-to-left). Red in run 52968289405 with an empty `SwipeBackController`: 3 UI and 3 unit tests failed, the other 47 tests passed. "May start with a screen to go back to" passed there because the system's own delegate says yes too, so every unit test now checks first that the helper took over. Without the system swipe the short drag selected the cell under the finger
 - [ ] 2.2 `SwipeBack.swift`, used by `GameView`; the tests from 2.1 pass
 - [ ] 2.3 VoiceOver escape on the game screen calls `onBack`
 
