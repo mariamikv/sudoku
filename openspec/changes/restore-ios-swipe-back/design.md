@@ -40,13 +40,15 @@ this change must not bring back.
 - Unit (`SwipeBackTests`): a swipe may not start with one screen on the stack, and may with two; the
   original delegate comes back.
 - UI (`FlowTests`): swipe → Home → the same swipe on Home does nothing → Resume opens the same board;
-  let go early → same board and selection, and a full swipe still works afterwards; from the right
-  edge in right-to-left.
+  let go early → same board and selection, a drag in the middle of the board stays in the game, and a
+  full swipe still works afterwards; from the right edge in right-to-left.
 - CI runs iOS 26 only.
 
 ## Risks
 - *iOS 16 to 18 are not tested.* CI has only iOS 26 simulators, and this computer cannot build iOS.
 - *VoiceOver escape has no automatic test.* XCUITest cannot make the gesture, so it needs a check by
   hand on an iPhone (task 3.2).
+- *No test covers* the screen following the finger (only that letting go early brings it back),
+  landscape, an open sheet, or a swipe while a puzzle is being made.
 - *CI time.* Runs take 28 to 42 minutes and stop at 45. The three UI tests add a few minutes, so the
   checks are grouped to keep the number of app launches low.

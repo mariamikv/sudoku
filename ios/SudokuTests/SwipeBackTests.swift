@@ -31,6 +31,7 @@ final class SwipeBackTests: XCTestCase {
         let (window, nav, helper) = try show(screens: 2)
         defer { window.isHidden = true }
         let swipe = try XCTUnwrap(nav.interactivePopGestureRecognizer)
+        helper.viewDidAppear(false) // again, as after a swipe let go early
 
         nav.popViewController(animated: false)
         spin { swipe.delegate !== helper }

@@ -11,4 +11,4 @@ its `app-shell` spec).
 
 ## 3. Check
 - [ ] 3.1 iOS CI green on the change branch
-- [ ] 3.2 Owner checks on an iPhone: how the swipe feels, and the VoiceOver escape gesture
+- [ ] 3.2 Owner checks on an iPhone: how the swipe feels, and the VoiceOver escape gesture (two-finger Z) with the focus on a board cell, on the header and on a number key; each goes Home. If one does not, make the game screen an accessibility container (`.accessibilityElement(children: .contain)`) before the action

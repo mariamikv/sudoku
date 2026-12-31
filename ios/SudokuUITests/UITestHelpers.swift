@@ -44,13 +44,13 @@ extension XCUIApplication {
     }
 
     /// The system's swipe back: a drag from the leading edge at mid-height, held
-    /// still before letting go, so only `reach` (the share of the width it
-    /// covers) decides whether it counts.
-    func swipeBack(reach: CGFloat = 0.9, fromTheRight: Bool = false) {
+    /// still before letting go, so only how far it gets decides whether it
+    /// counts. `start` and `reach` are shares of the width from that edge.
+    func swipeBack(from start: CGFloat = 0.005, reach: CGFloat = 0.9, fromTheRight: Bool = false) {
         func point(_ x: CGFloat) -> XCUICoordinate {
             coordinate(withNormalizedOffset: CGVector(dx: fromTheRight ? 1 - x : x, dy: 0.5))
         }
-        point(0.005).press(forDuration: 0.05, thenDragTo: point(reach), withVelocity: .default, thenHoldForDuration: 0.3)
+        point(start).press(forDuration: 0.05, thenDragTo: point(reach), withVelocity: .default, thenHoldForDuration: 0.3)
     }
 
     func waitForAbsence(of element: XCUIElement, timeout: TimeInterval) -> Bool {

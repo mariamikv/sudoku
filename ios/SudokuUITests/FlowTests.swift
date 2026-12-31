@@ -91,14 +91,20 @@ final class FlowTests: XCTestCase {
         XCTAssertTrue(app.waitForAbsence(of: app.buttons["home_resume"], timeout: 5), "still on the game screen")
         XCTAssertEqual((0..<81).map { app.cell($0).label }, cells, "same digits, same selected cell")
 
+        app.swipeBack(from: 0.5, reach: 0.95)
+        XCTAssertTrue(app.waitForAbsence(of: app.buttons["home_resume"], timeout: 5), "a drag on the board is not a swipe back")
+        XCTAssertTrue(app.cell(0).exists)
+
         app.swipeBack()
         XCTAssertTrue(app.buttons["home_resume"].waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertTrue(app.waitForAbsence(of: app.cell(0), timeout: 5), "the game screen is gone")
     }
 
     func testSwipeBackStartsAtTheRightEdgeInRightToLeft() {
         let app = XCUIApplication.launchFresh(XCUIApplication.rightToLeft)
         app.swipeBack(fromTheRight: true)
         XCTAssertTrue(app.buttons["home_resume"].waitForExistence(timeout: XCUIApplication.timeout))
+        XCTAssertTrue(app.waitForAbsence(of: app.cell(0), timeout: 5), "the game screen is gone")
     }
 }
 
