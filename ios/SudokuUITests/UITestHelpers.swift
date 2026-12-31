@@ -4,6 +4,8 @@ import XCTest
 /// accessibility identifiers (same names as the Android tests).
 extension XCUIApplication {
     static let timeout: TimeInterval = 20
+    /// Launch arguments that lay the app out right to left.
+    static let rightToLeft = ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
 
     func cell(_ i: Int) -> XCUIElement { buttons["cell_\(i)"] }
     func digit(_ d: Int) -> XCUIElement { buttons["digit_\(d)"] }
@@ -39,6 +41,16 @@ extension XCUIApplication {
             if waitForAbsence(of: element("level_sheet"), timeout: 5) { return }
         }
         XCTFail("the level sheet stayed open after tapping \(identifier)")
+    }
+
+    /// The system's swipe back: a drag from the leading edge at mid-height, held
+    /// still before letting go, so only `reach` (the share of the width it
+    /// covers) decides whether it counts.
+    func swipeBack(reach: CGFloat = 0.9, fromTheRight: Bool = false) {
+        func point(_ x: CGFloat) -> XCUICoordinate {
+            coordinate(withNormalizedOffset: CGVector(dx: fromTheRight ? 1 - x : x, dy: 0.5))
+        }
+        point(0.005).press(forDuration: 0.05, thenDragTo: point(reach), withVelocity: .default, thenHoldForDuration: 0.3)
     }
 
     func waitForAbsence(of element: XCUIElement, timeout: TimeInterval) -> Bool {

@@ -7,7 +7,7 @@ navigation bar. Underneath, SwiftUI uses a `UINavigationController`, which still
 it while the bar or the back button is hidden.
 
 ## Approaches
-1. **Let the system's own swipe start again (recommended).** While the game screen is showing, a small
+1. **Let the system's own swipe start again (chosen by the owner, 2026-12-31).** While the game screen is showing, a small
    helper answers "may this swipe start?" in place of the built-in delegate. iOS does the rest: the
    screen follows the finger, letting go early cancels, right-to-left is mirrored, and SwiftUI updates
    `path`. Cost: about 40 lines of UIKit, and it relies on `NavigationStack` being built on

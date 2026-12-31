@@ -44,9 +44,7 @@ final class AccessibilityTests: XCTestCase {
     /// visual-design "Right-to-Left Layout": the header mirrors (back on the
     /// right); the board and the number pad keep left-to-right order.
     func testRightToLeftMirrorsTheHeaderButNotTheBoardOrPad() {
-        let app = XCUIApplication.launchFresh([
-            "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES",
-        ])
+        let app = XCUIApplication.launchFresh(XCUIApplication.rightToLeft)
         let mid = app.windows.firstMatch.frame.midX
         XCTAssertGreaterThan(app.buttons["back"].frame.midX, mid, "back sits on the right")
         XCTAssertLessThan(app.mistakesElement.frame.midX, mid, "mistakes sit on the left")
