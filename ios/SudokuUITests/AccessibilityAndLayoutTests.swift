@@ -81,7 +81,10 @@ final class LayoutTests: XCTestCase {
         let app = XCUIApplication.launchFresh()
         let board = app.boardLabels()
         XCUIDevice.shared.orientation = .landscapeLeft
-        // Wait for the rotation to settle before checking what is on screen.
+        // Rotating rebuilds the board. isHittable fails the test, instead of
+        // answering false, when it meets a cell that is just going away, so first
+        // wait until the header is beside the board.
+        app.waitUntil { app.buttons["back"].frame.minX > app.element("board").frame.maxX }
         app.waitUntil { app.cell(80).isHittable && app.digit(9).isHittable && app.buttons["restart"].isHittable }
         XCTAssertTrue(app.buttons["erase"].isHittable)
         XCTAssertTrue(app.buttons["new_game"].isHittable)
