@@ -1,5 +1,7 @@
 package io.github.mariamikv.sudoku.ui
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +43,18 @@ fun SudokuApp(
     val backStack by navController.currentBackStackEntryAsState()
     val context = LocalContext.current
     val onHome = backStack?.destination?.hasRoute(HomeRoute::class) ?: true
+    val still = rememberReduceMotion()
 
-    NavHost(navController, startDestination = HomeRoute) {
+    NavHost(
+        navController,
+        startDestination = HomeRoute,
+        enterTransition = { if (still) EnterTransition.None else gameEnters() },
+        exitTransition = { if (still) ExitTransition.None else homeExits() },
+        popEnterTransition = { if (still) EnterTransition.None else homeEnters() },
+        popExitTransition = { if (still) ExitTransition.None else gameExits() },
+        predictivePopEnterTransition = { edge -> if (still) EnterTransition.None else homeEnters(edge) },
+        predictivePopExitTransition = { edge -> if (still) ExitTransition.None else gameExits(edge) },
+    ) {
         composable<HomeRoute> {
             HomeScreen(
                 offer = state.homeOffer,
