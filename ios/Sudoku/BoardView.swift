@@ -2,9 +2,10 @@ import SwiftUI
 
 /// The 9x9 board (game-screen spec, "Board Rendering"). Every state has a cue
 /// besides colour: selection = fill + inset outline; peers = tint; same digit
-/// = a round pill; wrong = error colour + underline bar + hatching. Never
-/// mirrored in right-to-left layouts. Digits keep their size at any text size;
-/// a long press shows them in the Large Content Viewer.
+/// = a round pill; wrong = error colour + underline bar + hatching. Notes sit
+/// in a fixed 3x3 grid in an empty cell ("Notes on the Board"). Never mirrored
+/// in right-to-left layouts. Digits and notes keep their size at any text
+/// size; a long press shows them in the Large Content Viewer.
 struct BoardView: View {
     let snapshot: GameSnapshot
     let enabled: Bool
@@ -32,6 +33,7 @@ struct BoardView: View {
                     }
                 }
                 .padding(Self.thick)
+                NotesLayer(snapshot: snapshot, edge: Self.thick, cell: cell)
                 GridLines(side: side, edge: Self.thick)
             }
             .frame(width: side, height: side)
@@ -87,10 +89,10 @@ struct BoardView: View {
         // Not .disabled: that would dim the finished board; the board just ignores taps.
         .allowsHitTesting(enabled)
         .accessibilityIdentifier("cell_\(i)")
-        .accessibilityLabel(label(look, row: row, col: col))
+        .accessibilityLabel(look.spokenLabel(row: row, col: col))
         .accessibilityAddTraits(look.selected ? .isSelected : [])
         .accessibilityShowsLargeContentViewer {
-            Text(verbatim: look.digit == 0 ? "" : "\(look.digit)")
+            Text(verbatim: look.largeContent)
         }
     }
 
@@ -109,17 +111,50 @@ struct BoardView: View {
         case .entry, .empty: return Palette.textEntry.color
         }
     }
+}
 
-    private func label(_ look: CellLook, row: Int, col: Int) -> String {
-        let place = "Row \(row + 1), column \(col + 1)"
-        let base: String
-        switch look.kind {
-        case .empty: base = "\(place), empty"
-        case .given: base = "\(place), \(look.digit), given"
-        case .entry: base = "\(place), \(look.digit)"
-        case .wrong: base = "\(place), \(look.digit), incorrect"
+/// Every cell's notes, drawn over the cells in one canvas: 1, 2, 3 in the top
+/// row of a cell to 7, 8, 9 in the bottom row.
+private struct NotesLayer: View {
+    let snapshot: GameSnapshot
+    let edge: CGFloat
+    let cell: CGFloat
+
+    /// Keeps notes clear of the selection outline and the grid lines.
+    private static let inset: CGFloat = 3
+
+    var body: some View {
+        Canvas { context, _ in
+            let plain = (1...9).map { context.resolve(digit($0, .regular)) }
+            let matching = (1...9).map { context.resolve(digit($0, .semibold)) }
+            let place = (cell - Self.inset * 2) / 3
+            for i in 0..<81 {
+                let look = snapshot.cellLook(i)
+                let x = edge + cell * CGFloat(i % 9) + Self.inset
+                let y = edge + cell * CGFloat(i / 9) + Self.inset
+                for d in look.notes {
+                    let spot = CGRect(
+                        x: x + place * CGFloat((d - 1) % 3),
+                        y: y + place * CGFloat((d - 1) / 3),
+                        width: place,
+                        height: place
+                    )
+                    let highlighted = d == look.highlightedNote
+                    if highlighted {
+                        context.fill(Path(ellipseIn: spot), with: .color(Palette.sameDigit.color))
+                    }
+                    context.draw((highlighted ? matching : plain)[d - 1], at: CGPoint(x: spot.midX, y: spot.midY))
+                }
+            }
         }
-        return look.selected ? "\(base), selected" : base
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func digit(_ d: Int, _ weight: SudokuFonts.Weight) -> Text {
+        Text(verbatim: "\(d)")
+            .font(SudokuType.digit(size: cell * 0.3, weight: weight))
+            .foregroundColor(Palette.textEntry.color)
     }
 }
 

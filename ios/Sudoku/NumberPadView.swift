@@ -3,10 +3,12 @@ import SwiftUI
 /// The number pad (game-screen spec, "Number Pad"): 1–5 on the first row, 6–9
 /// and Erase on the second. Each key shows how many more of its digit are
 /// needed. A digit with none left shows the completed state and does nothing
-/// (it stays focusable). Never mirrored; labels keep their size at any text
-/// size, with the Large Content Viewer on a long press.
+/// (it stays focusable). In notes mode the digits are drawn small, like the
+/// notes they write. Never mirrored; labels keep their size at any text size,
+/// with the Large Content Viewer on a long press.
 struct NumberPadView: View {
     let remaining: Data
+    let notesMode: Bool
     let enabled: Bool
     let onDigit: (Int) -> Void
     let onErase: () -> Void
@@ -31,14 +33,24 @@ struct NumberPadView: View {
 
     private func digitKey(_ d: Int, left: Int) -> some View {
         let done = left == 0
+        let note = notesMode && !done
+        let digitColor = done ? Palette.textMuted : note ? Palette.textEntry : Palette.textGiven
         let shape = RoundedRectangle(cornerRadius: Radius.key)
         return Button {
             if !done { onDigit(d) }
         } label: {
             VStack(spacing: 5) {
-                Text(verbatim: "\(d)")
-                    .font(SudokuType.digit(size: 24, weight: .medium))
-                    .foregroundColor(done ? Palette.textMuted.color : Palette.textGiven.color)
+                ZStack {
+                    // Keeps the big digit's room, so "4 left" stays where it is.
+                    Text(verbatim: "\(d)")
+                        .font(SudokuType.digit(size: 24, weight: .medium))
+                        .opacity(note ? 0 : 1)
+                    if note {
+                        Text(verbatim: "\(d)")
+                            .font(SudokuType.digit(size: 16, weight: .medium))
+                    }
+                }
+                .foregroundColor(digitColor.color)
                 if done {
                     Image(systemName: "checkmark")
                         .font(.system(size: 12, weight: .bold))
@@ -61,7 +73,7 @@ struct NumberPadView: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .accessibilityIdentifier("digit_\(d)")
-        .accessibilityLabel(done ? "\(d), all placed" : "Enter \(d), \(left) left")
+        .accessibilityLabel(done ? "\(d), all placed" : note ? "Note \(d)" : "Enter \(d), \(left) left")
         .accessibilityShowsLargeContentViewer {
             Text(verbatim: "\(d)")
         }

@@ -13,8 +13,7 @@ final class FlowTests: XCTestCase {
         app.makeOneMistake()
         XCTAssertEqual(app.mistakesText, "Mistakes: 1 of 3")
 
-        app.buttons["restart"].tap()
-        app.waitUntil { app.mistakesText == "Mistakes: 0 of 3" }
+        app.restartFromTheLevelSheet()
         XCTAssertEqual(app.givenLabels(), givens, "Restart keeps the same puzzle")
     }
 

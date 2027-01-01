@@ -51,6 +51,16 @@ final class GameModelTests: XCTestCase {
         XCTAssertEqual(engine.calls, ["snapshot", "select(40)", "enter(5)", "enter(7)", "erase", "restart"])
     }
 
+    /// add-notes "Quick taps": the digit reaches the core after the mode change, so it is a note.
+    func testAQuickTapOnNotesThenADigitKeepsTheirOrder() async {
+        let engine = FakeEngine()
+        let model = GameModel(makeEngine: { engine })
+        model.toggleNotesMode()
+        model.enter(4) // before the first tap has been handled
+        await model.settle()
+        XCTAssertEqual(engine.calls, ["snapshot", "toggleNotesMode", "enter(4)"])
+    }
+
     func testInvalidInputIsDropped() async {
         let engine = FakeEngine()
         let model = GameModel(makeEngine: { engine })
@@ -139,6 +149,19 @@ final class GameModelLevelTests: XCTestCase {
         XCTAssertEqual(engine.calls, ["snapshot"])
     }
 
+    /// add-notes "Restart in the Level Sheet".
+    func testRestartingClosesTheSheetAndRestarts() async {
+        let engine = FakeEngine()
+        let model = GameModel(makeEngine: { engine })
+        await model.settle()
+        model.openLevelSheet()
+        XCTAssertTrue(model.levelSheetVisible)
+        model.restart()
+        XCTAssertFalse(model.levelSheetVisible)
+        await model.settle()
+        XCTAssertEqual(engine.calls, ["snapshot", "restart"])
+    }
+
     func testPickingALevelClosesTheSheetAndStartsThatLevel() async {
         let engine = FakeEngine(next: snap(status: .won))
         let model = GameModel(makeEngine: { engine })
@@ -179,6 +202,8 @@ func snap(
         cells: cells,
         givens: Array(repeating: false, count: 81),
         wrong: Array(repeating: false, count: 81),
+        notes: Array(repeating: 0, count: 81),
+        notesMode: false,
         selected: selected,
         mistakes: mistakes,
         maxMistakes: 3,
@@ -226,4 +251,5 @@ final class FakeEngine: GameControllerProtocol, @unchecked Sendable {
     func restart() -> GameSnapshot { record("restart") }
     func select(index: UInt8) -> GameSnapshot { record("select(\(index))") }
     func snapshot() -> GameSnapshot { record("snapshot") }
+    func toggleNotesMode() -> GameSnapshot { record("toggleNotesMode") }
 }

@@ -20,7 +20,7 @@ final class EndCardTests: XCTestCase {
         app.buttons["card_restart"].tap()
         app.waitUntil { app.mistakesText == "Mistakes: 0 of 3" }
         app.waitUntil { !app.element("lost_sheet").exists }
-        XCTAssertTrue(app.buttons["restart"].exists)
+        XCTAssertTrue(app.notes.exists)
         XCTAssertTrue(app.buttons["erase"].exists)
     }
 
@@ -33,6 +33,7 @@ final class EndCardTests: XCTestCase {
         app.buttons["card_new_game"].tap()
         XCTAssertTrue(app.buttons["level_medium"].waitForExistence(timeout: XCUIApplication.timeout))
         XCTAssertFalse(app.element("level_warning").exists, "no warning once the game has ended")
+        XCTAssertFalse(app.buttons["restart"].exists, "the Out of mistakes sheet has its own Restart")
         app.buttons["level_cancel"].tap()
         XCTAssertTrue(app.element("lost_sheet").waitForExistence(timeout: XCUIApplication.timeout))
 
@@ -52,7 +53,7 @@ final class EndCardTests: XCTestCase {
         XCTAssertNotEqual(before, after)
     }
 
-    /// game-screen "Game Actions During Play": New Game while playing warns first.
+    /// game-screen "Game Actions During Play": New Game while playing offers Restart and warns first.
     func testNewGameDuringPlayWarnsAndCancelKeepsTheGame() {
         let app = XCUIApplication.launchFresh()
         let board = app.boardLabels()
@@ -60,6 +61,9 @@ final class EndCardTests: XCTestCase {
         XCTAssertTrue(app.element("level_warning").waitForExistence(timeout: XCUIApplication.timeout))
         XCTAssertTrue(app.staticTexts["Starting a new game replaces your saved Medium game."].exists)
         XCTAssertFalse(app.buttons["level_medium"].isSelected, "nothing preselected")
+        let restart = app.buttons["restart"]
+        XCTAssertEqual(restart.label, "Restart this puzzle. Clears your numbers and notes.")
+        app.waitUntil { restart.frame.maxY <= app.element("level_warning").frame.minY } // Restart is above the warning
         screenshot(app, "level-sheet-warning")
         app.buttons["level_cancel"].tap()
         app.waitUntil { !app.buttons["level_cancel"].exists }

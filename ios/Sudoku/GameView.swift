@@ -51,7 +51,7 @@ private struct GameScreen: View {
     /// game-screen "Wrong Entry Feedback": once per wrong entry a haptic, the
     /// announcement "<digit> entered. Incorrect." and a 2x shake of the cell
     /// (240 ms), skipped with Reduce Motion. The digit itself stays drawn.
-    private func wrongEntryFeedback() {
+    private func wrongEntryFeedback(_ snapshot: GameSnapshot) {
         let feedback = ErrorFeedback.react(to: snapshot, handledSeq: handledSeq)
         handledSeq = snapshot.errorSeq
         guard let entry = feedback.entry else { return }
@@ -125,7 +125,14 @@ private struct GameScreen: View {
                 resultDismissed = false
                 suppressResult = false
             }
-            .onChange(of: snapshot.errorSeq) { _ in wrongEntryFeedback() }
+            // The closure belongs to the screen before the change, so its own
+            // `snapshot` is the old one: `next` is what to react to.
+            .onChange(of: snapshot) { [snapshot] next in
+                wrongEntryFeedback(next) // does nothing unless `errorSeq` moved
+                if let text = noteAnnouncement(from: snapshot, to: next) {
+                    UIAccessibility.post(notification: .announcement, argument: text)
+                }
+            }
     }
 
     private var layout: some View {
@@ -183,15 +190,17 @@ private struct GameScreen: View {
 
     private var padAndActions: some View {
         VStack(spacing: Space.s4) {
-            NumberPadView(remaining: snapshot.remaining, enabled: inputEnabled, onDigit: model.enter, onErase: model.erase)
+            NumberPadView(
+                remaining: snapshot.remaining,
+                notesMode: snapshot.notesMode,
+                enabled: inputEnabled,
+                onDigit: model.enter,
+                onErase: model.erase
+            )
             if playing {
                 HStack(spacing: Space.s3) {
-                    if snapshot.actions.contains(.restart) {
-                        Button("Restart", action: model.restart)
-                            .buttonStyle(TextActionStyle())
-                            .disabled(model.generating)
-                            .accessibilityIdentifier("restart")
-                    }
+                    NotesButton(on: snapshot.notesMode, onToggle: model.toggleNotesMode)
+                        .disabled(model.generating)
                     if snapshot.actions.contains(.newGame) {
                         Button("New Game", action: model.openLevelSheet)
                             .buttonStyle(TonalButtonStyle())

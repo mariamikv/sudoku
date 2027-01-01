@@ -71,10 +71,27 @@ final class LayoutTests: XCTestCase {
             XCTAssertTrue(app.digit(d).isHittable, "digit_\(d) off screen")
         }
         XCTAssertTrue(app.buttons["erase"].isHittable, "Erase off screen")
-        XCTAssertTrue(app.buttons["restart"].isHittable, "Restart off screen")
+        XCTAssertTrue(app.notes.isHittable, "Notes off screen")
         XCTAssertTrue(app.buttons["new_game"].isHittable, "New Game off screen")
         XCTAssertTrue(app.mistakesElement.isHittable, "Mistakes off screen")
         screenshot(app, "portrait")
+    }
+
+    /// add-notes "Notes on the Board": cells with all nine notes, and one digit
+    /// highlighted among them. For the screenshots, also on the smallest iPhone.
+    func testCellsFullOfNotes() throws {
+        let app = XCUIApplication.launchFresh()
+        let board = app.readBoard()
+        app.notes.tap()
+        for i in (0..<81).filter({ board[$0] == 0 }).prefix(4) {
+            app.cell(i).tap()
+            for d in 1...9 { app.digit(d).tap() }
+            app.waitUntil { app.cell(i).label.contains("empty, notes ") }
+        }
+        screenshot(app, "notes")
+        app.cell(try XCTUnwrap(board.firstIndex { $0 != 0 })).tap()
+        sleep(1)
+        screenshot(app, "notes-highlighted")
     }
 
     func testLandscapeShowsBoardAndControls() {
@@ -85,7 +102,7 @@ final class LayoutTests: XCTestCase {
         // answering false, when it meets a cell that is just going away, so first
         // wait until the header is beside the board.
         app.waitUntil { app.buttons["back"].frame.minX > app.element("board").frame.maxX }
-        app.waitUntil { app.cell(80).isHittable && app.digit(9).isHittable && app.buttons["restart"].isHittable }
+        app.waitUntil { app.cell(80).isHittable && app.digit(9).isHittable && app.notes.isHittable }
         XCTAssertTrue(app.buttons["erase"].isHittable)
         XCTAssertTrue(app.buttons["new_game"].isHittable)
         XCTAssertEqual(app.boardLabels(), board, "the game is unchanged")

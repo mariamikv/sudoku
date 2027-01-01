@@ -23,12 +23,16 @@ extension Difficulty {
 
 /// game-screen "Level Sheet": "Choose difficulty", one row per level with a
 /// description, nothing preselected, and Cancel. `replacing` is the level of a
-/// game in progress, which a new game would replace; the sheet warns first.
-/// Cancel, a swipe down or the scrim close it.
+/// game in progress, which a new game would replace: the sheet offers to
+/// restart it ("Restart in the Level Sheet") and warns first. Cancel, a swipe
+/// down or the scrim close it. `onHeight` reports the content height for the
+/// sheet detent.
 struct LevelSheet: View {
     let replacing: Difficulty?
+    let onRestart: () -> Void
     let onPick: (Difficulty) -> Void
     let onCancel: () -> Void
+    let onHeight: (CGFloat) -> Void
 
     var body: some View {
         ScrollView {
@@ -38,6 +42,14 @@ struct LevelSheet: View {
                     .padding(.horizontal, Space.s1)
                     .accessibilityAddTraits(.isHeader)
                 if let replacing {
+                    row(
+                        "Restart this puzzle",
+                        hint: "Clears your numbers and notes.",
+                        icon: "arrow.counterclockwise",
+                        action: onRestart
+                    )
+                    .accessibilityLabel("Restart this puzzle. Clears your numbers and notes.")
+                    .accessibilityIdentifier("restart")
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "info.circle")
                             .font(.system(size: 17))
@@ -55,7 +67,9 @@ struct LevelSheet: View {
                 }
                 VStack(spacing: Space.s2) {
                     ForEach(Difficulty.all, id: \.self) { level in
-                        row(level)
+                        row(level.label, hint: level.hint, icon: "chevron.forward") { onPick(level) }
+                            .accessibilityLabel("Start \(level.label) game. \(level.hint)")
+                            .accessibilityIdentifier("level_\(level.label.lowercased())")
                     }
                 }
                 Button("Cancel", action: onCancel)
@@ -64,7 +78,12 @@ struct LevelSheet: View {
             }
             .padding(.horizontal, Space.s4)
             .padding(.top, Space.s6)
-            .padding(.bottom, Space.s4)
+            .padding(.bottom, Space.s2) // iOS adds the bottom safe area below it
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear { onHeight(geo.size.height) }
+                    .onChange(of: geo.size.height) { onHeight($0) }
+            })
         }
         .foregroundColor(Palette.textGiven.color)
         .background(Palette.surface.color.ignoresSafeArea())
@@ -74,21 +93,19 @@ struct LevelSheet: View {
     }
 
     /// One target and one VoiceOver stop: "Start Medium game. Fewer clues. …".
-    private func row(_ level: Difficulty) -> some View {
+    private func row(_ name: String, hint: String, icon: String, action: @escaping () -> Void) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16)
-        return Button {
-            onPick(level)
-        } label: {
+        return Button(action: action) {
             HStack(spacing: Space.s3) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(level.label).font(SudokuType.inter(17, .semibold, relativeTo: .headline))
-                    Text(level.hint)
+                    Text(name).font(SudokuType.inter(17, .semibold, relativeTo: .headline))
+                    Text(hint)
                         .font(SudokuType.secondary)
                         .foregroundColor(Palette.textMuted.color)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.forward")
+                Image(systemName: icon)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(Palette.textMuted.color)
             }
@@ -101,7 +118,5 @@ struct LevelSheet: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Start \(level.label) game. \(level.hint)")
-        .accessibilityIdentifier("level_\(level.label.lowercased())")
     }
 }

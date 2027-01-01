@@ -41,12 +41,19 @@ final class GameModel: ObservableObject {
         perform { $0.enter(digit: UInt8(digit)) }
     }
 
-    /// Clears the wrong digit in the selected cell (the core decides whether there is one).
+    /// Clears the wrong digit or the notes in the selected cell (the core decides whether there are any).
     func erase() {
         perform { $0.erase() }
     }
 
+    /// Switches between writing notes and entering digits.
+    func toggleNotesMode() {
+        perform { $0.toggleNotesMode() }
+    }
+
+    /// Starts the same puzzle again, from the level sheet or the Out of mistakes sheet.
     func restart() {
+        dismissLevelSheet()
         perform { $0.restart() }
     }
 

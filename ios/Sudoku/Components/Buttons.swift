@@ -63,6 +63,50 @@ struct TonalButtonStyle: ButtonStyle {
     }
 }
 
+/// Notes, beside New Game while playing: outlined when off, filled and "Notes
+/// on" when on. VoiceOver gets a switch named "Notes".
+struct NotesButton: View {
+    let on: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(spacing: Space.s2) {
+                Image(systemName: "pencil")
+                    .font(.system(size: 18, weight: .semibold))
+                Text(on ? "Notes on" : "Notes")
+            }
+        }
+        .buttonStyle(NotesButtonStyle(on: on))
+        .accessibilityRepresentation {
+            Toggle("Notes", isOn: Binding(get: { on }, set: { _ in onToggle() }))
+                .accessibilityIdentifier("notes")
+        }
+    }
+}
+
+private struct NotesButtonStyle: ButtonStyle {
+    let on: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let text = !isEnabled ? Palette.disabledText : on ? Palette.onPrimary : Palette.primary
+        let fill = isEnabled ? Palette.primary : Palette.disabledBackground
+        let outline = isEnabled ? Palette.primary : Palette.disabledBorder
+        return configuration.label
+            .font(SudokuType.button)
+            .multilineTextAlignment(.center)
+            .foregroundColor(text.color)
+            .padding(.horizontal, Space.s4)
+            .padding(.vertical, Space.s3)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(Capsule().fill(on ? fill.color : Color.clear))
+            .overlay(Capsule().strokeBorder(on ? Color.clear : outline.color, lineWidth: 1.5))
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .contentShape(Capsule())
+    }
+}
+
 /// Text: Restart, Cancel, Home.
 struct TextActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled

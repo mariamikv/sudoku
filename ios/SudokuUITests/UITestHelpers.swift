@@ -31,17 +31,35 @@ extension XCUIApplication {
         return app
     }
 
-    /// Taps a level in the level sheet. A tap that lands while the sheet is
+    /// Taps a level, or "restart", in the level sheet. A tap that lands while the sheet is
     /// still sliding in can be dropped, so it is retried while the sheet stays.
     func pickLevel(_ identifier: String) {
         let level = buttons[identifier]
         XCTAssertTrue(level.waitForExistence(timeout: Self.timeout))
+        // Still: a tap aimed at a row of a moving sheet can land on its neighbour.
+        var last = CGRect.null
+        waitUntil {
+            let now = level.frame
+            defer { last = now }
+            return now == last
+        }
         for _ in 0..<3 {
             level.tap()
             if waitForAbsence(of: element("level_sheet"), timeout: 5) { return }
         }
         XCTFail("the level sheet stayed open after tapping \(identifier)")
     }
+
+    /// New Game → Restart this puzzle → the same game with no mistakes.
+    func restartFromTheLevelSheet() {
+        buttons["new_game"].tap()
+        pickLevel("restart")
+        waitUntil { self.mistakesText == "Mistakes: 0 of 3" }
+    }
+
+    /// The Notes switch, and whether it is on.
+    var notes: XCUIElement { element("notes") }
+    var notesAreOn: Bool { notes.value as? String == "1" }
 
     /// The system's swipe back: a drag from the leading edge at mid-height, held
     /// still before letting go, so only how far it gets decides whether it
