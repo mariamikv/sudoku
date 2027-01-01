@@ -24,9 +24,9 @@ Tests come first in every task. Nothing here reaches players until section 6.
 - [~] 4.3 Settings: Privacy section and switch. Without an address: hidden, and sharing turned off at launch. ViewModel and device tests; checked at 200 % text, in dark, right to left and with TalkBack **Remaining:** a listen with TalkBack on a phone (the device test checks label, text, role and state as one control)
 
 ## 5. iOS
-- [~] 5.1 Counter address from a git-ignored `.xcconfig`; privacy manifest **Remaining:** the first build and test run in iOS CI; written and reviewed on Windows, never compiled
-- [~] 5.2 Sender, as 4.2, with unit tests **Remaining:** the first build and test run in iOS CI; written and reviewed on Windows, never compiled
-- [~] 5.3 Settings: Privacy section and switch, as 4.3, with a UI test that puts in a fake connection through a launch argument; iOS CI green **Remaining:** the first build and test run in iOS CI; written and reviewed on Windows, never compiled
+- [~] 5.1 Counter address from a git-ignored `.xcconfig`; privacy manifest iOS CI run 53148875856 is green without an address. **Remaining:** one build with the address filled in shows the switch
+- [x] 5.2 Sender, as 4.2, with unit tests (iOS CI run 53148875856)
+- [~] 5.3 Settings: Privacy section and switch, as 4.3, with a UI test that puts in a fake connection through a launch argument; iOS CI green Green in iOS CI run 53148875856. **Remaining:** a look at the switch in dark, at 200 % text and right to left, and a listen with VoiceOver
 
 ## 6. Promises, then release 0.3.0
 - [x] 6.1 README, `SECURITY.md`, `openspec/project.md`, `store/google-play/listing.md` and the code comments about having no internet permission
