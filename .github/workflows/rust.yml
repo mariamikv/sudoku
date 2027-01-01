@@ -67,6 +67,6 @@ jobs:
 
       # Spec (sudoku-engine, add-difficulty-levels): p95 generate < 12 / 25 / 75 ms
       # (Easy / Medium / Hard) and p95 solve and grade < 0.25 ms on the CI runner,
-      # or the build fails. Also checks every level over 1,000 seeds.
+      # or the build fails. Also checks every level over 1,000 seeds or more.
       - name: Timing gate (release, ignored tests)
         run: cargo test -p sudoku-core --release --locked -- --ignored

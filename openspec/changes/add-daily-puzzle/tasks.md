@@ -8,7 +8,7 @@ Tests come first in every task.
 - [x] 1.1 Proposal, design, spec deltas and tasks; `openspec validate add-daily-puzzle --strict` passes. The owner approved the design on 2027-01-01
 
 ## 2. Core
-- [ ] 2.1 `generate` and the randomised solver take any random source and choose through our own `below` and `shuffle`. Ordinary games keep `SmallRng`; the timing gate still passes
+- [x] 2.1 `generate` and the randomised solver take any random source and choose through our own `below` and `shuffle`. Ordinary games keep `SmallRng`; the timing gate still passes. The level gate now checks 4,000 Hard seeds: about 1 in 200 misses its level (45 in 10,000 before this change, 55 after), so 1,000 seeds could fail by chance
 - [ ] 2.2 Daily puzzles from date, level and attempt (design §1). Tests: January 2027 in the normal run, and all of 2027 to 2036 with their fingerprint in the release run. `rust.yml` also runs both on a 32-bit target (`i686-unknown-linux-gnu`)
 - [ ] 2.3 `Store` takes a file name. Marks, daily level and unfinished games in `daily/` (design §3, §4). Tests for every scenario under "Marks", "Separate Saved Games", "Daily Level" and "Daily Storage"
 - [ ] 2.4 Opening, continuing and replaying a daily puzzle, and the state of days and levels. Tests for "Open Days" and the states in design §5

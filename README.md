@@ -59,7 +59,7 @@ does, always using the easiest technique that makes progress:
 
 The generator digs a random full grid down to a minimal puzzle (usually too hard),
 then puts single clues back until the grade lands exactly on the requested level.
-Over 1,000 seeds per level, 100% / 100% / 99.8% of Easy / Medium / Hard puzzles grade
+Over thousands of seeds, 100% / 100% / 99.5% of Easy / Medium / Hard puzzles grade
 exactly at their level (never harder), generated in 2 / 19 / 26 ms (p95, desktop).
 
 For comparison, the first version picked "Medium" by clue count alone: 92% of those

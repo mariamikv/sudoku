@@ -15,8 +15,8 @@
 //! `limit = 2` to test for a unique solution.
 
 use crate::board::{Board, CELLS};
-use rand::rngs::SmallRng;
-use rand::seq::SliceRandom;
+use crate::generator::shuffle;
+use rand::RngCore;
 
 /// Returns the first solution found, or `None` if the board is unsolvable.
 pub fn solve(board: &Board) -> Option<Board> {
@@ -42,7 +42,7 @@ pub fn has_unique_solution(board: &Board) -> bool {
 
 /// Like [`solve`], but tries candidates in random order. Used to build random
 /// complete grids.
-pub(crate) fn solve_randomized(board: &Board, rng: &mut SmallRng) -> Option<Board> {
+pub(crate) fn solve_randomized(board: &Board, rng: &mut dyn RngCore) -> Option<Board> {
     let mut search = Search::new(1, Some(rng));
     search.run(*board);
     search.first
@@ -52,11 +52,11 @@ struct Search<'r> {
     limit: usize,
     count: usize,
     first: Option<Board>,
-    rng: Option<&'r mut SmallRng>,
+    rng: Option<&'r mut dyn RngCore>,
 }
 
 impl<'r> Search<'r> {
-    fn new(limit: usize, rng: Option<&'r mut SmallRng>) -> Self {
+    fn new(limit: usize, rng: Option<&'r mut dyn RngCore>) -> Self {
         Self {
             limit,
             count: 0,
@@ -115,7 +115,7 @@ impl<'r> Search<'r> {
                 mask &= mask - 1;
             }
             if let Some(rng) = self.rng.as_deref_mut() {
-                digits[..len].shuffle(rng);
+                shuffle(&mut digits[..len], rng);
             }
 
             for &d in &digits[..len] {
@@ -134,6 +134,7 @@ impl<'r> Search<'r> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rand::rngs::SmallRng;
     use rand::SeedableRng;
 
     const PUZZLE: &str =
