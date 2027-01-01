@@ -42,6 +42,8 @@ class GameViewModelTest {
         cells = ByteArray(81).also { it[0] = tag.toByte() },
         givens = List(81) { false },
         wrong = List(81) { false },
+        notes = List(81) { 0u },
+        notesMode = false,
         selected = selected?.toUByte(),
         mistakes = mistakes.toUByte(),
         maxMistakes = 3u,
@@ -70,6 +72,7 @@ class GameViewModelTest {
         override fun restart() = record("restart")
         override fun select(index: UByte) = record("select($index)")
         override fun snapshot() = record("snapshot")
+        override fun toggleNotesMode() = record("toggleNotesMode")
     }
 
     private fun TestScope.viewModel(engine: FakeEngine) =
@@ -133,6 +136,17 @@ class GameViewModelTest {
             listOf("snapshot", "select(40)", "enter(5)", "enter(7)", "erase", "restart"),
             engine.calls,
         )
+    }
+
+    /** add-notes "Quick taps": the digit reaches the core after the mode change, so it is a note. */
+    @Test
+    fun aQuickTapOnNotesThenADigitKeepsTheirOrder() = runTest(dispatcher) {
+        val engine = FakeEngine()
+        val vm = viewModel(engine)
+        vm.toggleNotesMode()
+        vm.enter(4) // before the first tap has been handled
+        advanceUntilIdle()
+        assertEquals(listOf("snapshot", "toggleNotesMode", "enter(4)"), engine.calls)
     }
 
     @Test
@@ -212,6 +226,18 @@ class GameViewModelTest {
         assertFalse(vm.state.value.levelSheetVisible)
         assertEquals(GameStatus.WON, vm.state.value.snapshot!!.status)
         assertEquals(listOf("snapshot"), engine.calls)
+    }
+
+    /** add-notes "Restart in the Level Sheet". */
+    @Test
+    fun restartingClosesTheSheetAndRestarts() = runTest(dispatcher) {
+        val engine = FakeEngine()
+        val vm = viewModel(engine)
+        vm.openLevelSheet()
+        vm.restart()
+        assertFalse(vm.state.value.levelSheetVisible)
+        advanceUntilIdle()
+        assertEquals(listOf("snapshot", "restart"), engine.calls)
     }
 
     @Test

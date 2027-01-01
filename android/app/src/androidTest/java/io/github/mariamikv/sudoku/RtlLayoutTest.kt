@@ -32,6 +32,8 @@ class RtlLayoutTest {
         cells = ByteArray(81),
         givens = List(81) { false },
         wrong = List(81) { false },
+        notes = List(81) { 0u },
+        notesMode = false,
         selected = null,
         mistakes = 1u,
         maxMistakes = 3u,
@@ -51,7 +53,7 @@ class RtlLayoutTest {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     GameScreen(
                         state = GameUiState(snapshot = snapshot),
-                        onBack = {}, onSelect = {}, onDigit = {}, onErase = {}, onRestart = {}, onNewGame = {},
+                        onBack = {}, onSelect = {}, onDigit = {}, onErase = {}, onToggleNotes = {}, onRestart = {}, onNewGame = {},
                     )
                 }
             }

@@ -58,7 +58,7 @@ import io.github.mariamikv.sudoku.R
 import io.github.mariamikv.sudoku.core.GameAction
 import io.github.mariamikv.sudoku.core.GameSnapshot
 import io.github.mariamikv.sudoku.core.GameStatus
-import io.github.mariamikv.sudoku.ui.components.TextAction
+import io.github.mariamikv.sudoku.ui.components.NotesButton
 import io.github.mariamikv.sudoku.ui.components.TonalButton
 import io.github.mariamikv.sudoku.ui.theme.LocalSudokuColors
 import io.github.mariamikv.sudoku.ui.theme.Space
@@ -75,6 +75,7 @@ fun GameScreen(
     onSelect: (Int) -> Unit,
     onDigit: (Int) -> Unit,
     onErase: () -> Unit,
+    onToggleNotes: () -> Unit,
     onRestart: () -> Unit,
     onNewGame: () -> Unit,
 ) {
@@ -86,6 +87,7 @@ fun GameScreen(
             return@Surface
         }
         val shake = rememberWrongEntryFeedback(snapshot)
+        AnnounceNotes(snapshot)
         val playing = snapshot.status == GameStatus.PLAYING
         val inputEnabled = playing && !state.generating
 
@@ -99,17 +101,21 @@ fun GameScreen(
                     EndActions(snapshot, onRestart = onRestart, onNewGame = onNewGame, onHome = onBack)
                     return@Column
                 }
-                NumberPad(snapshot.remaining, enabled = inputEnabled, onDigit = onDigit, onErase = onErase)
+                NumberPad(
+                    snapshot.remaining,
+                    notesMode = snapshot.notesMode,
+                    enabled = inputEnabled,
+                    onDigit = onDigit,
+                    onErase = onErase,
+                )
                 if (playing) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.s3)) {
-                        if (GameAction.RESTART in snapshot.actions) {
-                            TextAction(
-                                stringResource(R.string.restart),
-                                onClick = onRestart,
-                                enabled = !state.generating,
-                                modifier = Modifier.weight(1f).testTag("restart"),
-                            )
-                        }
+                        NotesButton(
+                            on = snapshot.notesMode,
+                            onToggle = onToggleNotes,
+                            enabled = !state.generating,
+                            modifier = Modifier.weight(1f).testTag("notes"),
+                        )
                         if (GameAction.NEW_GAME in snapshot.actions) {
                             TonalButton(
                                 stringResource(R.string.new_game),
@@ -131,6 +137,7 @@ fun GameScreen(
                     onSelect = onSelect,
                     onDigit = onDigit,
                     onErase = onErase,
+                    onToggleNotes = onToggleNotes,
                     modifier = modifier,
                     shakeCell = shake.cell,
                     shakeOffset = shake.offset,
@@ -156,7 +163,8 @@ fun GameScreen(
             } else {
                 // Portrait: the board is square, so cap its side so the pad and
                 // buttons (about 300dp with the header) still fit the height.
-                val side = minOf(maxWidth - Space.s4, (maxHeight - 300.dp).coerceAtLeast(240.dp), 560.dp)
+                val full = minOf(maxWidth - Space.s4, 560.dp)
+                val side = minOf(full, (maxHeight - 300.dp).coerceAtLeast(240.dp))
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -165,7 +173,8 @@ fun GameScreen(
                     Spacer(Modifier.height(Space.s3))
                     board(Modifier.width(side))
                     Spacer(Modifier.height(Space.s6))
-                    controls(Modifier.width(side).padding(horizontal = Space.s2).padding(bottom = Space.s4))
+                    // Full width also under a narrower board, so the labels fit.
+                    controls(Modifier.width(full).padding(horizontal = Space.s2).padding(bottom = Space.s4))
                 }
             }
         }
@@ -290,6 +299,27 @@ private fun rememberWrongEntryFeedback(snapshot: GameSnapshot): Shake {
         cell = null
     }
     return Shake(cell) { offset.value }
+}
+
+/**
+ * add-notes "Notes and Screen Readers": says "Note 4 added" or "Note 4
+ * removed" when the player writes a note. Tidying is not announced.
+ */
+@Composable
+private fun AnnounceNotes(snapshot: GameSnapshot) {
+    val view = LocalView.current
+    var last by remember { mutableStateOf(snapshot) }
+    val announcement = when (val change = noteChange(last, snapshot)) {
+        is NoteChange.Added -> stringResource(R.string.note_added, change.digit)
+        is NoteChange.Removed -> stringResource(R.string.note_removed, change.digit)
+        NoteChange.Cleared -> stringResource(R.string.notes_cleared)
+        null -> null
+    }
+    LaunchedEffect(snapshot) {
+        last = snapshot
+        @Suppress("DEPRECATION") // still the way to send a one-off announcement
+        announcement?.let(view::announceForAccessibility)
+    }
 }
 
 @Composable

@@ -84,10 +84,17 @@ class GameViewModel(
         if (digit in 1..9) perform { enter(digit.toUByte()) }
     }
 
-    /** Clears the wrong digit in the selected cell (the core decides whether there is one). */
+    /** Clears the wrong digit or the notes in the selected cell (the core decides whether there are any). */
     fun erase() = perform { erase() }
 
-    fun restart() = perform { restart() }
+    /** Switches between writing notes and entering digits. */
+    fun toggleNotesMode() = perform { toggleNotesMode() }
+
+    /** Starts the same puzzle again, from the level sheet or the Out of mistakes sheet. */
+    fun restart() {
+        dismissLevelSheet()
+        perform { restart() }
+    }
 
     /** New Game was tapped in a popup: show the level sheet. Ignored unless the core offers New Game. */
     fun openLevelSheet() {

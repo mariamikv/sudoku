@@ -9,6 +9,9 @@
     <string name="level_hard_hint">Sparse clues. Slow, careful logic.</string>
     <string name="level_row_description">Start %1$s game. %2$s</string>
     <string name="level_warning">Starting a new game replaces your saved %1$s game.</string>
+    <string name="level_restart">Restart this puzzle</string>
+    <string name="level_restart_hint">Clears your numbers and notes.</string>
+    <string name="level_restart_description">%1$s. %2$s</string>
     <string name="cancel">Cancel</string>
     <string name="home">Home</string>
     <string name="settings">Settings</string>
@@ -32,6 +35,8 @@
     <string name="mistakes_short">%1$d/%2$d</string>
     <string name="restart">Restart</string>
     <string name="new_game">New Game</string>
+    <string name="notes">Notes</string>
+    <string name="notes_on">Notes on</string>
     <string name="solved_title">Solved</string>
     <string name="lost_title">Out of mistakes</string>
     <string name="solved_summary">Every row, column and box is complete.</string>
@@ -48,12 +53,21 @@
     <string name="cell_given">Row %1$d, column %2$d, %3$d, given</string>
     <string name="cell_filled">Row %1$d, column %2$d, %3$d</string>
     <string name="cell_empty">Row %1$d, column %2$d, empty</string>
+    <!-- %3$s is a list such as "2, 4, 7". -->
+    <plurals name="cell_notes">
+        <item quantity="one">Row %1$d, column %2$d, empty, note %3$s</item>
+        <item quantity="other">Row %1$d, column %2$d, empty, notes %3$s</item>
+    </plurals>
     <string name="cell_wrong">Row %1$d, column %2$d, %3$d, incorrect</string>
     <string name="cell_selected">%1$s, selected</string>
     <string name="board_label">Sudoku board, 9 by 9</string>
     <string name="key_digit">Enter %1$d, %2$d left</string>
+    <string name="key_note">Note %1$d</string>
     <string name="key_done">%1$d, all placed</string>
     <string name="key_left">%1$d left</string>
     <string name="erase">Erase</string>
+    <string name="note_added">Note %1$d added</string>
+    <string name="note_removed">Note %1$d removed</string>
+    <string name="notes_cleared">Notes cleared</string>
     <string name="wrong_announcement">%1$d entered. Incorrect.</string>
 </resources>

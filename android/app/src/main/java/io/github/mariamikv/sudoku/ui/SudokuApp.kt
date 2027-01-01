@@ -70,6 +70,7 @@ fun SudokuApp(
                 onSelect = viewModel::select,
                 onDigit = viewModel::enter,
                 onErase = viewModel::erase,
+                onToggleNotes = viewModel::toggleNotesMode,
                 onRestart = viewModel::restart,
                 onNewGame = viewModel::openLevelSheet,
             )
@@ -92,6 +93,10 @@ fun SudokuApp(
         val snapshot = state.snapshot ?: return
         LevelSheet(
             replacing = snapshot.difficulty.takeIf { snapshot.status == GameStatus.PLAYING },
+            onRestart = {
+                viewModel.restart()
+                if (onHome) navController.navigate(GameRoute) { launchSingleTop = true }
+            },
             onPick = { level ->
                 viewModel.newGame(level)
                 if (onHome) navController.navigate(GameRoute) { launchSingleTop = true }

@@ -30,9 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.InputMode
@@ -45,14 +47,21 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import io.github.mariamikv.sudoku.R
 import io.github.mariamikv.sudoku.core.GameSnapshot
@@ -63,14 +72,19 @@ import io.github.mariamikv.sudoku.ui.theme.SudokuType
 private val ThinLine = 1.dp
 private val ThickLine = 2.5.dp
 
+/** Keeps notes clear of the selection outline and the grid lines. */
+private val NoteInset = 3.dp
+
 /**
  * The 9x9 board (game-screen spec, "Board Rendering"). Every state has a cue
  * besides colour: selection = fill + inset outline; peers = tint; same digit =
  * a round pill; wrong = error colour + underline bar + hatching; keyboard
- * focus = a double ring. Never mirrored in right-to-left layouts.
+ * focus = a double ring. Notes sit in a fixed 3x3 grid in an empty cell
+ * ("Notes on the Board"). Never mirrored in right-to-left layouts.
  *
  * The board is one keyboard focus stop: arrow keys move the selection, 1–9
- * enter a digit and Backspace / Delete erase.
+ * enter a digit (or a note, in notes mode), N switches notes mode and
+ * Backspace / Delete erase.
  */
 @Composable
 fun Board(
@@ -79,6 +93,7 @@ fun Board(
     onSelect: (Int) -> Unit,
     onDigit: (Int) -> Unit,
     onErase: () -> Unit,
+    onToggleNotes: () -> Unit,
     modifier: Modifier = Modifier,
     shakeCell: Int? = null,
     shakeOffset: () -> Float = { 0f },
@@ -99,13 +114,20 @@ fun Board(
                 .onPreviewKeyEvent { e ->
                     if (!enabled || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     val sel = snapshot.selected?.toInt()
+                    // A held key repeats, which would switch a note or the mode over and over,
+                    // or erase a wrong digit and then the notes under it.
+                    val held = e.nativeKeyEvent.repeatCount > 0
                     when (e.key) {
                         Key.DirectionLeft -> onSelect(moveSelection(sel, 0, -1))
                         Key.DirectionRight -> onSelect(moveSelection(sel, 0, 1))
                         Key.DirectionUp -> onSelect(moveSelection(sel, -1, 0))
                         Key.DirectionDown -> onSelect(moveSelection(sel, 1, 0))
-                        Key.Backspace, Key.Delete -> onErase()
-                        else -> digitFor(e.key)?.let(onDigit) ?: return@onPreviewKeyEvent false
+                        Key.Backspace, Key.Delete -> if (!held) onErase()
+                        Key.N -> if (!held) onToggleNotes()
+                        else -> {
+                            val digit = digitFor(e.key) ?: return@onPreviewKeyEvent false
+                            if (!held) onDigit(digit)
+                        }
                     }
                     true
                 }
@@ -118,6 +140,7 @@ fun Board(
         ) {
             val cell = (maxWidth - ThickLine * 2) / 9
             val fontSize = with(LocalDensity.current) { (cell * 0.6f).toSp() }
+            val noteDigits = rememberNoteDigits(with(LocalDensity.current) { (cell * 0.3f).toSp() })
             Column(Modifier.fillMaxSize().padding(ThickLine)) {
                 for (r in 0 until 9) {
                     Row(Modifier.weight(1f)) {
@@ -129,6 +152,7 @@ fun Board(
                                 col = col,
                                 pill = cell * 0.78f,
                                 fontSize = fontSize,
+                                noteDigits = noteDigits,
                                 showFocusRing = focused && keyboard && i == (snapshot.selected?.toInt() ?: 0),
                                 enabled = enabled,
                                 onClick = { onSelect(i) },
@@ -150,8 +174,9 @@ private fun Cell(
     look: CellLook,
     row: Int,
     col: Int,
-    pill: androidx.compose.ui.unit.Dp,
-    fontSize: androidx.compose.ui.unit.TextUnit,
+    pill: Dp,
+    fontSize: TextUnit,
+    noteDigits: NoteDigits,
     showFocusRing: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -167,9 +192,11 @@ private fun Cell(
         else -> Color.Transparent
     }
     val wrongHatch = c.error.copy(alpha = 0.19f)
+    val hasNotes = look.notes.isNotEmpty()
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
+            .then(if (hasNotes) Modifier.notes(look, noteDigits, c.textEntry, c.sameDigit) else Modifier)
             .background(fill)
             .then(
                 if (look.kind == CellKind.WRONG) {
@@ -189,9 +216,16 @@ private fun Cell(
                     Modifier
                 },
             )
-            .then(if (look.selected) Modifier.border(2.5.dp, c.primary) else Modifier)
             .then(
-                if (showFocusRing) {
+                when {
+                    // Narrower, and instead of the selection outline, so it stays clear of the notes.
+                    showFocusRing && hasNotes -> Modifier.border(NoteInset / 2, c.textGiven).border(NoteInset, c.surface)
+                    look.selected -> Modifier.border(2.5.dp, c.primary)
+                    else -> Modifier
+                },
+            )
+            .then(
+                if (showFocusRing && !hasNotes) {
                     Modifier.border(6.dp, c.textGiven).border(3.dp, c.surface)
                 } else {
                     Modifier
@@ -234,10 +268,43 @@ private fun Cell(
     }
 }
 
+/** The digits 1 to 9 at note size, measured once for the whole board: plain, and for a highlighted note. */
+private class NoteDigits(val plain: List<TextLayoutResult>, val matching: List<TextLayoutResult>)
+
+@Composable
+private fun rememberNoteDigits(fontSize: TextUnit): NoteDigits {
+    val measurer = rememberTextMeasurer()
+    return remember(measurer, fontSize) {
+        fun measured(style: TextStyle) = (1..9).map { measurer.measure("$it", style.copy(fontSize = fontSize)) }
+        NoteDigits(plain = measured(SudokuType.noteDigit), matching = measured(SudokuType.matchingNoteDigit))
+    }
+}
+
+/** Draws the cell's notes over everything else: 1, 2, 3 in the top row to 7, 8, 9 in the bottom row. */
+private fun Modifier.notes(look: CellLook, digits: NoteDigits, color: Color, pill: Color) = drawWithContent {
+    drawContent()
+    val inset = NoteInset.toPx()
+    val place = Size((size.width - inset * 2) / 3, (size.height - inset * 2) / 3)
+    for (d in look.notes) {
+        val center = Offset(
+            inset + place.width * ((d - 1) % 3 + 0.5f),
+            inset + place.height * ((d - 1) / 3 + 0.5f),
+        )
+        val matching = d == look.highlightedNote
+        val digit = (if (matching) digits.matching else digits.plain)[d - 1]
+        if (matching) drawCircle(pill, radius = place.minDimension / 2, center = center)
+        drawText(digit, color, topLeft = center - Offset(digit.size.width / 2f, digit.size.height / 2f))
+    }
+}
+
 @Composable
 private fun cellDescription(look: CellLook, row: Int, col: Int): String {
     val base = when (look.kind) {
-        CellKind.EMPTY -> stringResource(R.string.cell_empty, row, col)
+        CellKind.EMPTY -> if (look.notes.isEmpty()) {
+            stringResource(R.string.cell_empty, row, col)
+        } else {
+            pluralStringResource(R.plurals.cell_notes, look.notes.size, row, col, look.notes.joinToString(", "))
+        }
         CellKind.GIVEN -> stringResource(R.string.cell_given, row, col, look.digit)
         CellKind.ENTRY -> stringResource(R.string.cell_filled, row, col, look.digit)
         CellKind.WRONG -> stringResource(R.string.cell_wrong, row, col, look.digit)

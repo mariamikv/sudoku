@@ -1,20 +1,37 @@
 package io.github.mariamikv.sudoku.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.mariamikv.sudoku.R
 import io.github.mariamikv.sudoku.ui.theme.LocalSudokuColors
 import io.github.mariamikv.sudoku.ui.theme.Radius
 
@@ -94,6 +111,45 @@ fun TonalButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         modifier = modifier.heightIn(min = 48.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Notes, beside New Game while playing: outlined when off, filled and "Notes
+ * on" when on. Screen readers get a switch named "Notes".
+ */
+@Composable
+fun NotesButton(on: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val c = LocalSudokuColors.current
+    val name = stringResource(R.string.notes)
+    Button(
+        onClick = onToggle,
+        enabled = enabled,
+        shape = RoundedCornerShape(24.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (on) c.primary else Color.Transparent,
+            contentColor = if (on) c.onPrimary else c.primary,
+            disabledContainerColor = if (on) c.disabledBackground else Color.Transparent,
+            disabledContentColor = c.disabledText,
+        ),
+        border = if (on) null else BorderStroke(1.5.dp, if (enabled) c.primary else c.disabledBorder),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clearAndSetSemantics {
+                contentDescription = name
+                role = Role.Switch
+                toggleableState = ToggleableState(on)
+                if (enabled) onClick { onToggle(); true } else disabled()
+            },
+    ) {
+        Icon(painterResource(R.drawable.ic_pencil), contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (on) stringResource(R.string.notes_on) else name,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

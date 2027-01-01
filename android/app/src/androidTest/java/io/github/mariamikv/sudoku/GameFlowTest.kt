@@ -3,9 +3,13 @@ package io.github.mariamikv.sudoku
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -14,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import android.content.pm.ActivityInfo
+import android.view.accessibility.AccessibilityEvent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
@@ -88,21 +93,21 @@ class GameFlowTest {
         }
         compose.waitUntil(TIMEOUT) { compose.cellDescription(target).endsWith(", selected") }
         // Leave the game with no mistakes for the next test.
-        compose.onNodeWithTag("restart").performClick()
-        compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
+        compose.restartFromTheLevelSheet()
     }
 
     /**
      * game-screen "Number Pad", "Completed Digit Key" and "Game Actions During
      * Play": keys read "Enter d, n left"; Erase clears a wrong digit; a digit
-     * with nothing left reads "d, all placed" and does nothing; Restart and
-     * New Game are both shown while playing.
+     * with nothing left reads "d, all placed" and does nothing; Notes and
+     * New Game are shown while playing, and Restart is not.
      */
     @Test
     fun padCountsEraseAndPlayActions() {
-        compose.onNodeWithTag("restart").assertIsDisplayed()
+        compose.onNodeWithTag("notes").assertIsDisplayed()
         compose.onNodeWithTag("new_game").assertIsDisplayed()
         compose.onNodeWithTag("erase").assertIsDisplayed()
+        compose.onNodeWithTag("restart").assertDoesNotExist()
         val board = compose.readBoard()
         for (d in 1..9) {
             val left = 9 - board.count { it == d }
@@ -141,8 +146,84 @@ class GameFlowTest {
         assertTrue(compose.isEmptyCell(empty))
         assertEquals("Mistakes: 1 of 3", compose.mistakesText())
 
+        compose.restartFromTheLevelSheet()
+    }
+
+    /**
+     * add-notes "Notes Button" and "Notes and Screen Readers": with Notes on,
+     * digits become notes (announced, and never a mistake), also after the app
+     * is recreated; the N key switches back to digits; a correct digit tidies
+     * the notes around it; Erase clears the rest.
+     */
+    @Test
+    fun writeTidyAndEraseNotes() {
+        val solution = compose.readBoard().also { check(solve(it)) }
+        // Two empty cells in one row, each with its own digit to note in the other.
+        val (a, b) = (0 until 81).filter { compose.isEmptyCell(it) }.groupBy { it / 9 }.values.first { it.size > 1 }
+        val (da, db) = solution[a] to solution[b]
+
+        compose.onNodeWithTag("cell_$a").performClick()
+        compose.onNodeWithTag("notes").performClick()
+        compose.onNodeWithTag("digit_$da").performClick() // at once: still a note
+        compose.waitUntil(TIMEOUT) { compose.cellDescription(a).endsWith("empty, note $da, selected") }
+        compose.onNodeWithTag("notes").assertIsOn()
+        assertEquals("Note $db", compose.keyDescription(db))
+        assertAnnounced("Note $db added") { compose.onNodeWithTag("digit_$db").performClick() }
+        assertAnnounced("Note $db removed") { compose.onNodeWithTag("digit_$db").performClick() }
+        compose.onNodeWithTag("digit_$db").performClick()
+        val both = listOf(da, db).sorted().joinToString(", ")
+        compose.waitUntil(TIMEOUT) { compose.cellDescription(a).endsWith("empty, notes $both, selected") }
+
+        scenario.recreate()
+        compose.waitUntilAtLeastOneExists(hasTestTag("cell_$a"), TIMEOUT)
+        compose.onNodeWithTag("notes").assertIsOn()
+        assertTrue(compose.cellDescription(a), compose.cellDescription(a).endsWith("empty, notes $both, selected"))
+
+        // The N key turns Notes off; the correct digit in b leaves only a's own note.
+        compose.onNodeWithTag("cell_$b").performClick()
+        compose.onNodeWithTag("board").requestFocus()
+        compose.onNodeWithTag("board").performKeyInput { pressKey(Key.N) }
+        compose.waitUntil(TIMEOUT) { compose.keyDescription(da).startsWith("Enter $da") }
+        compose.onNodeWithTag("notes").assertIsOff()
+        compose.onNodeWithTag("digit_$db").performClick()
+        compose.waitUntil(TIMEOUT) { compose.cellDescription(a).endsWith("empty, note $da") }
+
+        compose.onNodeWithTag("cell_$a").performClick()
+        compose.onNodeWithTag("erase").performClick()
+        compose.waitUntil(TIMEOUT) { compose.cellDescription(a).endsWith("empty, selected") }
+        assertEquals("Mistakes: 0 of 3", compose.mistakesText())
+    }
+
+    /** Runs [action] and waits for the screen reader to be told [text]. */
+    private fun assertAnnounced(text: String, action: () -> Unit) {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeAndWaitForEvent(
+            { action(); compose.waitForIdle() },
+            { it.eventType == AccessibilityEvent.TYPE_ANNOUNCEMENT && text in it.text.map(CharSequence::toString) },
+            TIMEOUT,
+        )
+    }
+
+    /** add-notes "Restart from Home": New Game on Home → Restart this puzzle → the game, reset. */
+    @Test
+    fun restartFromHomeOpensTheGame() {
+        val givens = compose.givenCells()
+        val cell = (0 until 81).first { compose.isEmptyCell(it) }
+        compose.onNodeWithTag("cell_$cell").performClick()
+        compose.onNodeWithTag("notes").performClick()
+        val digit = (1..9).first { compose.keyDescription(it).let { d -> d.startsWith("Enter") || d.startsWith("Note") } }
+        compose.onNodeWithTag("digit_$digit").performClick()
+        compose.waitUntil(TIMEOUT) { compose.cellDescription(cell).contains("note $digit") }
+        compose.onNodeWithTag("back").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("home_new_game"), TIMEOUT)
+
+        compose.onNodeWithTag("home_new_game").performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag("restart"), TIMEOUT)
         compose.onNodeWithTag("restart").performClick()
-        compose.waitUntil(TIMEOUT) { compose.mistakesText() == "Mistakes: 0 of 3" }
+        compose.waitUntilAtLeastOneExists(hasTestTag("cell_0"), TIMEOUT)
+        compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
+        assertEquals(givens, compose.givenCells())
+        compose.waitUntil(TIMEOUT) { compose.cellDescription(cell).endsWith("empty") }
+        compose.onNodeWithTag("notes").assertIsOff()
     }
 
     /**
@@ -206,6 +287,7 @@ class GameFlowTest {
         compose.onNodeWithTag("card_new_game").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
         assertTrue(compose.onAllNodesWithTag("level_warning").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("restart").assertDoesNotExist()
         compose.onNodeWithTag("level_cancel").performClick()
         compose.waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
         compose.waitUntilAtLeastOneExists(hasTestTag("lost_sheet"), TIMEOUT)
@@ -240,7 +322,7 @@ class GameFlowTest {
                 root.width > root.height
             }
             compose.waitUntilAtLeastOneExists(hasTestTag("board"), TIMEOUT)
-            for (tag in listOf("board", "mistakes", "digit_1", "digit_9", "erase", "restart", "new_game")) {
+            for (tag in listOf("board", "mistakes", "digit_1", "digit_9", "erase", "notes", "new_game")) {
                 compose.onNodeWithTag(tag).assertIsDisplayed()
             }
             assertEquals(board, compose.readBoard().toList())
@@ -251,7 +333,8 @@ class GameFlowTest {
 
     /**
      * game-screen "Level Sheet" and "Game Actions During Play": New Game while
-     * playing warns that the saved game is replaced; Cancel keeps the game.
+     * playing offers Restart this puzzle, then warns that the saved game is
+     * replaced; Cancel keeps the game.
      */
     @Test
     fun newGameDuringPlayWarnsAndCancelKeepsTheGame() {
@@ -259,6 +342,13 @@ class GameFlowTest {
         compose.onNodeWithTag("new_game").performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag("level_sheet"), TIMEOUT)
         compose.onNodeWithTag("level_warning").assertIsDisplayed()
+        compose.onNodeWithTag("restart").assertIsDisplayed()
+            .assertContentDescriptionEquals("Restart this puzzle. Clears your numbers and notes.")
+        assertTrue(
+            "Restart is above the warning",
+            compose.onNodeWithTag("restart").getBoundsInRoot().bottom <=
+                compose.onNodeWithTag("level_warning").getBoundsInRoot().top,
+        )
         compose.onNodeWithText("Starting a new game replaces your saved Medium game.").assertExists()
         for (level in listOf("easy", "medium", "hard")) {
             compose.onNodeWithTag("level_$level").assertIsNotSelected()
@@ -325,6 +415,15 @@ class GameFlowTest {
             waitUntilAtLeastOneExists(hasTestTag("cell_0"), TIMEOUT)
             waitUntilDoesNotExist(hasTestTag("generating"), TIMEOUT)
             waitUntil(TIMEOUT) { mistakesText().startsWith("Mistakes: 0") }
+        }
+
+        /** New Game → Restart this puzzle → the same game with no mistakes. */
+        fun ComposeTestRule.restartFromTheLevelSheet() {
+            onNodeWithTag("new_game").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("restart"), TIMEOUT)
+            onNodeWithTag("restart").performClick()
+            waitUntilDoesNotExist(hasTestTag("level_sheet"), TIMEOUT)
+            waitUntil(TIMEOUT) { mistakesText() == "Mistakes: 0 of 3" }
         }
 
         fun ComposeTestRule.difficultyText(): String =

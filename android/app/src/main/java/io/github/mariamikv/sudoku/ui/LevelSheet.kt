@@ -1,5 +1,6 @@
 package io.github.mariamikv.sudoku.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -66,13 +67,15 @@ private fun difficultyHint(level: Difficulty): String = stringResource(
 /**
  * game-screen "Level Sheet": "Choose difficulty", one row per level with a
  * description, nothing preselected, and Cancel. [replacing] is the level of
- * a game in progress, which a new game would replace; the sheet warns first.
- * Cancel, the scrim, a swipe down or Back close it.
+ * a game in progress, which a new game would replace: the sheet offers to
+ * restart it ("Restart in the Level Sheet") and warns first. Cancel, the
+ * scrim, a swipe down or Back close it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LevelSheet(
     replacing: Difficulty?,
+    onRestart: () -> Unit,
     onPick: (Difficulty) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -101,6 +104,16 @@ fun LevelSheet(
                 modifier = Modifier.padding(horizontal = Space.s1).semantics { heading() },
             )
             if (replacing != null) {
+                val name = stringResource(R.string.level_restart)
+                val hint = stringResource(R.string.level_restart_hint)
+                SheetRow(
+                    name = name,
+                    hint = hint,
+                    description = stringResource(R.string.level_restart_description, name, hint),
+                    icon = R.drawable.ic_restart,
+                    onClick = onRestart,
+                    modifier = Modifier.testTag("restart"),
+                )
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -130,27 +143,43 @@ fun LevelSheet(
     }
 }
 
-/** One target and one screen-reader stop: "Start Medium game. Fewer clues. …". */
 @Composable
 private fun LevelRow(level: Difficulty, onClick: () -> Unit) {
-    val c = LocalSudokuColors.current
     val name = difficultyLabel(level)
     val hint = difficultyHint(level)
-    val description = stringResource(R.string.level_row_description, name, hint)
+    SheetRow(
+        name = name,
+        hint = hint,
+        description = stringResource(R.string.level_row_description, name, hint),
+        icon = R.drawable.ic_chevron,
+        onClick = onClick,
+        modifier = Modifier.testTag("level_${level.name.lowercase()}").semantics { selected = false }, // none is preselected
+    )
+}
+
+/** One target and one screen-reader stop: "Start Medium game. Fewer clues. …". */
+@Composable
+private fun SheetRow(
+    name: String,
+    hint: String,
+    description: String,
+    @DrawableRes icon: Int,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val c = LocalSudokuColors.current
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = c.raised,
         contentColor = c.textGiven,
         border = BorderStroke(1.dp, c.rule),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .testTag("level_${level.name.lowercase()}")
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
-                selected = false // no level is preselected
                 onClick { onClick(); true }
             },
     ) {
@@ -163,7 +192,7 @@ private fun LevelRow(level: Difficulty, onClick: () -> Unit) {
                 Text(name, style = MaterialTheme.typography.titleMedium.copy(fontSize = MaterialTheme.typography.bodyLarge.fontSize))
                 Text(hint, style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
             }
-            Box { Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = c.textMuted) }
+            Box { Icon(painterResource(icon), contentDescription = null, tint = c.textMuted) }
         }
     }
 }

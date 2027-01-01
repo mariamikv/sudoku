@@ -287,6 +287,8 @@ private object GameInProgress : GameControllerInterface {
         cells = ByteArray(81),
         givens = List(81) { false },
         wrong = List(81) { false },
+        notes = List(81) { 0u },
+        notesMode = false,
         selected = null,
         mistakes = 0u,
         maxMistakes = 3u,
@@ -306,6 +308,7 @@ private object GameInProgress : GameControllerInterface {
     override fun restart() = game
     override fun select(index: UByte) = game
     override fun snapshot() = game
+    override fun toggleNotesMode() = game
 }
 
 private object SystemTheme : ThemeRepository {

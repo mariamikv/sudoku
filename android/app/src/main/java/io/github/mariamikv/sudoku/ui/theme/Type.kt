@@ -79,6 +79,8 @@ object SudokuType {
     val givenDigit = inter.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = FIGURES)
     val entryDigit = inter.copy(fontWeight = FontWeight.Normal, fontFeatureSettings = FIGURES)
     val wrongDigit = inter.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = FIGURES)
+    val noteDigit = inter.copy(fontWeight = FontWeight.Normal, fontFeatureSettings = FIGURES)
+    val matchingNoteDigit = noteDigit.copy(fontWeight = FontWeight.SemiBold)
     val padDigit = inter.copy(fontWeight = FontWeight.Medium, fontSize = 24.sp, fontFeatureSettings = FIGURES)
     val padCount = inter.copy(fontWeight = FontWeight.Medium, fontSize = 12.sp, fontFeatureSettings = FIGURES)
 }
