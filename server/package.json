@@ -1,0 +1,20 @@
+{
+  "name": "sudoku-play-counts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "check": "wrangler types && tsc --noEmit",
+    "deploy": "wrangler deploy",
+    "report": "wrangler d1 execute sudoku-play-counts --remote --command \"SELECT * FROM report\""
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "vitest": "4.1.12",
+    "wrangler": "4.177.0",
+    "@cloudflare/vitest-plugin": "1.13.2"
+  },
+  "overrides": {
+    "ws": "8.23.4"
+  }
+}

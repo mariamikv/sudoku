@@ -1,0 +1,4 @@
+node_modules/
+.wrangler/
+# Written by `npm run check`
+worker-configuration.d.ts

@@ -1,0 +1,37 @@
+name: Play counter
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "server/**"
+      - "core/sudoku-core/tests/fixtures/play_counts_message.json"
+      - ".github/workflows/server.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - "core/sudoku-core/tests/fixtures/play_counts_message.json"
+      - ".github/workflows/server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: server
+
+jobs:
+  test:
+    name: types and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Node comes with the runner. The tests need no Cloudflare account.
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
