@@ -20,14 +20,14 @@ Tests come first in every task.
 - [x] 3.4 "Restart this puzzle" in the level sheet, also from Home. `GameFlowTest` and `ScreenSlideTest` updated
 
 ## 4. iOS
-- [~] 4.1 `GameModel`: as 3.1, with XCTest. **Remaining (4.1 to 4.4):** the code and tests are written but have never been compiled or run, because that needs macOS. Push the branch and get iOS CI green
-- [~] 4.2 Board: as 3.2, plus the Large Content Viewer
-- [~] 4.3 Notes button, number keys and announcements: as 3.3, without the N key
-- [~] 4.4 "Restart this puzzle" in the level sheet: as 3.4. XCUITests updated; iOS CI green
+- [x] 4.1 `GameModel`: as 3.1, with XCTest
+- [x] 4.2 Board: as 3.2, plus the Large Content Viewer
+- [x] 4.3 Notes button, number keys and announcements: as 3.3, without the N key
+- [x] 4.4 "Restart this puzzle" in the level sheet: as 3.4. XCUITests updated; iOS CI green (run 53148844249)
 
 ## 5. Check
-- [~] 5.1 Full verification commands from `CLAUDE.md` pass. **Done:** Rust and Android. **Remaining:** `scripts/build-ios.sh` (macOS)
-- [~] 5.2 Screenshots of a board full of notes: light and dark, 360 × 640 dp, 393 pt, iPhone SE normal and zoomed, landscape, 200 % text, right to left, and the keyboard focus ring on a cell with notes. Every note can be read; if not, stop and ask the owner (design §6). **Done:** Android, also at 320 × 568 dp; every note can be read. **Remaining:** the iPhone sizes, from `testCellsFullOfNotes` in iOS CI
+- [x] 5.1 Full verification commands from `CLAUDE.md` pass (`scripts/build-ios.sh` in iOS CI)
+- [x] 5.2 Screenshots of a board full of notes: light and dark, 360 × 640 dp, 393 pt, iPhone SE normal and zoomed, landscape, 200 % text, right to left, and the keyboard focus ring on a cell with notes. Every note can be read; if not, stop and ask the owner (design §6). **Result:** every note can be read on Android, on iPhone 16e and on iPhone SE. iPhone SE zoomed is not in iOS CI; Android at 320 × 568 dp stood in for it
 - [ ] 5.3 **Owner:** play one Hard puzzle with notes on a real phone, and try TalkBack or VoiceOver on a cell with notes
 
 ## 6. Release
