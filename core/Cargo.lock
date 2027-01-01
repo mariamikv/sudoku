@@ -794,6 +794,7 @@ dependencies = [
  "criterion",
  "proptest",
  "rand",
+ "rand_chacha",
  "serde",
  "serde_json",
  "tempfile",

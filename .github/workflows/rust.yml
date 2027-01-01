@@ -50,6 +50,29 @@ jobs:
       - name: cargo test
         run: cargo test --workspace --locked
 
+  # Spec (daily-puzzle, add-daily-puzzle): a date gives the same puzzles on 32-bit
+  # phones. The fingerprints were recorded on 64-bit, where the other jobs check them.
+  daily-32-bit:
+    name: daily puzzles on 32-bit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: i686-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: core
+
+      - name: 32-bit C toolchain, for linking
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib
+
+      - name: Every daily puzzle from 2027 to 2036
+        run: >
+          cargo test -p sudoku-core --release --locked --target i686-unknown-linux-gnu
+          --test daily_puzzles -- --include-ignored
+
   bench:
     name: benches and timing gate
     runs-on: ubuntu-latest

@@ -60,7 +60,8 @@ app supports (`armeabi-v7a`), and `rand` says it may change between versions. So
 
 **Tried in a throwaway copy on 2027-01-01:** all 10,959 puzzles from 2027 to 2036 came out at their exact
 level, with no two alike within a level. 19 needed a second attempt and none a third. The slowest took
-105 ms on a desktop PC. This was 64-bit only, so the 32-bit check is task 2.2.
+105 ms on a desktop PC. This was 64-bit only, so the 32-bit check is task 2.2. In the finished version 23
+need a second attempt and none a third.
 
 **Later changes to the generator or the grader must not change any daily.** A test holds a fingerprint of
 all ten years. If it fails, the old path stays for the old dates and a new recipe starts on a future date.
