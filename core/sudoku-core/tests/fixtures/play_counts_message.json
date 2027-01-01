@@ -1,0 +1,1 @@
+{"app":"0.3.0","platform":"android","debug":false,"counts":[{"level":"hard","event":"started","mistakes":0,"retry":false},{"level":"hard","event":"lost","mistakes":3,"retry":false},{"level":"hard","event":"restarted","mistakes":3,"retry":false},{"level":"hard","event":"solved","mistakes":1,"retry":true}]}

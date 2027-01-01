@@ -178,22 +178,36 @@ impl Store {
         if session.status() == GameStatus::NoGame {
             return Ok(());
         }
-        fs::create_dir_all(&self.dir)?;
         let json =
             serde_json::to_vec(&encode(session)).map_err(|e| StoreError::Corrupt(e.to_string()))?;
-        let tmp = self.tmp_path();
-        {
-            let mut f = File::create(&tmp)?;
-            f.write_all(&json)?;
-            f.sync_all()?;
-        }
-        fs::rename(&tmp, self.file_path())?;
-        #[cfg(unix)]
-        if let Ok(d) = File::open(&self.dir) {
-            let _ = d.sync_all(); // persist the rename itself
-        }
+        write_atomic(&self.dir, FILE_NAME, TMP_FILE_NAME, &json)?;
         Ok(())
     }
+}
+
+/// Writes `bytes` to `name` in `dir` (created if missing): temp file → flush to
+/// disk → rename. A crash mid-write leaves the previous file intact.
+pub(crate) fn write_atomic(dir: &Path, name: &str, tmp_name: &str, bytes: &[u8]) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let tmp = dir.join(tmp_name);
+    {
+        let mut f = File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+    }
+    fs::rename(&tmp, dir.join(name))?;
+    sync_dir(dir);
+    Ok(())
+}
+
+/// Makes a rename or a deletion in `dir` survive a power loss (Unix only).
+pub(crate) fn sync_dir(dir: &Path) {
+    #[cfg(unix)]
+    if let Ok(d) = File::open(dir) {
+        let _ = d.sync_all();
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
 }
 
 fn encode(s: &Session) -> SaveFile {
