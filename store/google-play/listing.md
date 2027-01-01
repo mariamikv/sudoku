@@ -55,7 +55,7 @@ ACCESSIBILITY
 • Works with a keyboard: arrow keys, 1 to 9 and Backspace
 
 PRIVATE BY DESIGN
-The app collects nothing. No account, no analytics, no tracking, and it never asks for internet access. Your game is saved on your phone, not on a server.
+No account, no ads, no tracking. The app sends nothing unless you turn on "Share anonymous play counts" in Settings. That sends the level, your mistakes, how each game goes and the app version, never your name, a device ID or your moves. Your game is saved on your phone, not on a server.
 
 TELL US WHAT YOU THINK
 Have an idea or found a problem? Open Settings and tap Send feedback, or write to mariamikvant@gmail.com.
@@ -63,7 +63,7 @@ Have an idea or found a problem? Open Settings and tap Send feedback, or write t
 A calm brain game and a real logic puzzle, one number at a time.
 ```
 
-2,410 characters. Rules for edits:
+2,544 characters. Rules for edits:
 
 - Claim only what the app does. Puzzles are checked by a human-*style* solver in the code, not by
   people, so never write "human-checked".
@@ -72,6 +72,15 @@ A calm brain game and a real logic puzzle, one number at a time.
   as "best" or "#1".
 - "Open Settings and tap Send feedback" needs the app version that has that row. Publish this text
   together with that release, or leave the sentence out until then.
+
+- "PRIVATE BY DESIGN" describes 0.3.0 and later. Publish it together with that release, after the
+  Privacy Policy and the Data safety form say the same.
+
+## Data safety form (from 0.3.0)
+
+- Collects or shares data: **yes**. Type: **App activity → Other actions**
+- Collected, not shared. Optional: the player turns it on. Purpose: **Analytics**
+- Encrypted in transit: **yes**
 
 ## Category and tags
 

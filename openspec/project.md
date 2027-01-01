@@ -26,6 +26,7 @@ sudoku/
 │   └── uniffi-bindgen/       # bindgen CLI pinned to the same UniFFI version
 ├── android/                  # Gradle project, :app module (Compose)
 ├── ios/                      # Xcode project (SwiftUI)
+├── server/                   # counter for the optional play counts (Cloudflare Worker + D1)
 └── scripts/                  # build-android.sh, build-ios.sh, gen-bindings.sh
 ```
 
@@ -67,12 +68,16 @@ sudoku/
 - **Medium** in this project means 30–34 givens (47–51 blanks) and a unique solution.
 
 ## Important Constraints
-- Fully offline. No accounts, no network, no analytics in the MVP.
+- The game works fully offline. No accounts, no ads, no identifiers.
+- The only network use is the optional play counts: off until the player turns them on, sent to
+  our own counter, which keeps daily totals only. Anything more needs a new decision by the owner
+  and a Privacy Policy change before release.
 - Generating a new puzzle must not block the UI thread.
 - The save file is small (< 4 KB) and has a version field for future migrations.
 
 ## External Dependencies
-None at runtime. Build tooling: Rust toolchain + targets, `cargo-ndk`, Android NDK,
+At runtime only the play counter (`server/`, Cloudflare), and only for players who share play counts.
+Build tooling: Rust toolchain + targets, `cargo-ndk`, Android NDK,
 Xcode, `uniffi-bindgen`.
 
 ## Reference

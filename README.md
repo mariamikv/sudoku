@@ -40,8 +40,12 @@ Top row: Android (Pixel emulator). Bottom row: iOS simulator screenshots from CI
 - **Accessible.** Every cell has a spoken label (TalkBack / VoiceOver), every state has
   a cue besides colour, text scales to 200 %, right-to-left layouts mirror the chrome
   but not the board, and it works in portrait and landscape, down to the iPhone SE.
-- **Private.** No accounts, ads, analytics or network access; see the in-app Privacy
-  Policy.
+- **Private.** No accounts, no ads, no tracking, and the app sends nothing unless you turn
+  on "Share anonymous play counts" in Settings. That sends the level, your mistakes, how
+  each game goes, the app version and whether it is the Android or the iPhone app, and only
+  daily totals are kept
+  ([`server/`](server/)). Builds from this repository have no counter address, so they
+  have no such switch and never connect to anything.
 - **Easy to rate, share or write to us** (Android). Rows in Settings open Google Play,
   the system share sheet or an email draft. The app never asks for a rating on its own.
 
@@ -94,6 +98,7 @@ render. The solution never leaves the core.
 | [`android/`](android/) | Android app (Kotlin, Jetpack Compose) |
 | [`ios/`](ios/) | iOS app (Swift, SwiftUI); Xcode project generated with XcodeGen |
 | [`openspec/`](openspec/) | Requirements, designs and task lists ([OpenSpec](https://github.com/Fission-AI/OpenSpec)) |
+| [`server/`](server/) | The counter for the optional play counts (Cloudflare Worker, TypeScript) |
 | [`scripts/`](scripts/) | Build the Android libraries, the iOS XCFramework and the bindings |
 
 ## Building and testing
@@ -122,8 +127,14 @@ scripts/build-ios.sh                 # XCFramework + Swift bindings
 cd ios && xcodegen generate          # then open Sudoku.xcodeproj
 ```
 
-CI runs the Rust checks on Linux and the iOS unit and UI tests on macOS simulators
-(including an iPhone SE in dark mode) on every push.
+**Play counter** (Node.js): see [`server/README.md`](server/README.md).
+
+```sh
+cd server && npm install && npm test
+```
+
+CI runs the Rust checks and the counter's tests on Linux and the iOS unit and UI tests on
+macOS simulators (including an iPhone SE in dark mode).
 
 ## How it was built
 
