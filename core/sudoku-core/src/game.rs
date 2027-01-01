@@ -73,9 +73,18 @@ impl Game {
         self.snapshot()
     }
 
-    /// Clears the wrong digit in the selected cell. Saved like any other move.
+    /// Clears the wrong digit or the notes in the selected cell. Saved like any
+    /// other move.
     pub fn erase(&mut self) -> GameSnapshot {
         if self.session.erase() {
+            self.persist();
+        }
+        self.snapshot()
+    }
+
+    /// Switches notes mode. Saved like any other move.
+    pub fn toggle_notes_mode(&mut self) -> GameSnapshot {
+        if self.session.toggle_notes_mode() {
             self.persist();
         }
         self.snapshot()

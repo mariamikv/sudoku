@@ -5,7 +5,7 @@
 //! |---|---|
 //! | Write-Through Save / Wrong digit survives a restart of the app | `wrong_digit_survives_relaunch` |
 //! | Save Format Migration / Update from v2 | `v2_save_from_fixture_loads_with_no_wrong_digits` |
-//! | Save Format Migration / Rewritten as v3 | `v1_and_v2_saves_are_rewritten_as_v3_after_a_move` |
+//! | Save Format Migration / Rewritten in the current format | `v1_and_v2_saves_keep_wrong_digits_when_rewritten_after_a_move` |
 //! | Versioned Format / Version present | `file_format_is_versioned_with_digit_strings` (store.rs) |
 
 use std::fs;
@@ -83,7 +83,7 @@ fn v2_save_from_fixture_loads_with_no_wrong_digits() {
 }
 
 #[test]
-fn v1_and_v2_saves_are_rewritten_as_v3_after_a_move() {
+fn v1_and_v2_saves_keep_wrong_digits_when_rewritten_after_a_move() {
     for fixture in [V1_FIXTURE, V2_FIXTURE] {
         let dir = tempfile::tempdir().unwrap();
         write_save(dir.path(), fixture);
@@ -93,7 +93,7 @@ fn v1_and_v2_saves_are_rewritten_as_v3_after_a_move() {
         game.enter(wrong_digit(&game, i));
         let v: serde_json::Value =
             serde_json::from_slice(&fs::read(dir.path().join("game.json")).unwrap()).unwrap();
-        assert_eq!(v["version"], 3);
+        assert_eq!(v["version"], 4);
         let wrong = v["wrong"].as_str().unwrap();
         assert_eq!(wrong.len(), 81);
         assert_eq!(

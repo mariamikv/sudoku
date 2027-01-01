@@ -60,6 +60,8 @@ pub enum EnterOutcome {
     Correct,
     /// The digit was wrong. The mistake counter went up.
     Wrong,
+    /// Notes mode is on: the digit was added to or removed from the cell's notes.
+    Noted,
 }
 
 /// Immutable view of the game handed to the UI. It never contains the solution.
@@ -71,6 +73,11 @@ pub struct GameSnapshot {
     pub givens: Vec<bool>,
     /// 81 flags, true = the cell's digit is a wrong entry.
     pub wrong: Vec<bool>,
+    /// 81 sets of notes: bit `d - 1` is set when digit `d` is noted. Always 0
+    /// for a cell that shows a digit, also where a wrong digit hides notes.
+    pub notes: Vec<u16>,
+    /// Whether a digit key writes a note instead of a digit.
+    pub notes_mode: bool,
     pub selected: Option<u8>,
     pub mistakes: u8,
     pub max_mistakes: u8,
@@ -109,6 +116,11 @@ pub struct Session {
     /// Wrong player digits still on the board (0 = none). A cell never holds
     /// both an entry and a wrong digit.
     wrong: [u8; CELLS],
+    /// The player's notes: bit `d - 1` is set when digit `d` is noted. Zero on
+    /// givens and correct entries. Under a wrong digit they are kept, hidden.
+    notes: [u16; CELLS],
+    /// Whether [`Session::enter`] writes notes instead of digits.
+    notes_mode: bool,
     mistakes: u8,
     status: GameStatus,
     selected: Option<u8>,
@@ -133,6 +145,8 @@ impl Session {
             solution: [0; CELLS],
             entries: [0; CELLS],
             wrong: [0; CELLS],
+            notes: [0; CELLS],
+            notes_mode: false,
             mistakes: 0,
             status: GameStatus::NoGame,
             selected: None,
@@ -153,6 +167,8 @@ impl Session {
             solution,
             entries: [0; CELLS],
             wrong: [0; CELLS],
+            notes: [0; CELLS],
+            notes_mode: false,
             mistakes: 0,
             status: if empty_left == 0 {
                 GameStatus::Won
@@ -223,6 +239,8 @@ impl Session {
             solution,
             entries,
             wrong,
+            notes: [0; CELLS],
+            notes_mode: false,
             mistakes,
             status,
             selected: None,
@@ -232,6 +250,25 @@ impl Session {
             difficulty,
             last_difficulty,
         })
+    }
+
+    /// Adds saved notes to a restored session, checking that only cells without
+    /// a given or correct digit have any.
+    pub fn with_notes(
+        mut self,
+        notes: [u16; CELLS],
+        notes_mode: bool,
+    ) -> Result<Self, RestoreError> {
+        for (i, &mask) in notes.iter().enumerate() {
+            if mask > ALL_NOTES || (mask != 0 && self.is_locked(i)) {
+                return Err(RestoreError(
+                    "notes are invalid or on a given or correct digit".to_owned(),
+                ));
+            }
+        }
+        self.notes = notes;
+        self.notes_mode = notes_mode;
+        Ok(self)
     }
 
     pub fn difficulty(&self) -> Difficulty {
@@ -276,6 +313,27 @@ impl Session {
         &self.wrong
     }
 
+    /// The player's notes, also those hidden under a wrong digit (see
+    /// [`GameSnapshot::notes`] for the bits).
+    pub fn notes(&self) -> &[u16; CELLS] {
+        &self.notes
+    }
+
+    /// Whether [`Session::enter`] writes notes instead of digits.
+    pub fn notes_mode(&self) -> bool {
+        self.notes_mode
+    }
+
+    /// Switches notes mode. Returns false (and does nothing) unless the game is
+    /// being played.
+    pub fn toggle_notes_mode(&mut self) -> bool {
+        if self.status != GameStatus::Playing {
+            return false;
+        }
+        self.notes_mode = !self.notes_mode;
+        true
+    }
+
     /// Value shown at cell `i` (given, correct entry or wrong digit), 0 if empty.
     pub fn value(&self, i: usize) -> u8 {
         if self.puzzle[i] != 0 {
@@ -302,11 +360,49 @@ impl Session {
         true
     }
 
-    /// Enters `digit` into the selected cell.
+    /// Enters `digit` into the selected cell: as a note in notes mode, otherwise
+    /// as the cell's digit.
     pub fn enter(&mut self, digit: u8) -> EnterOutcome {
         match self.selected {
+            Some(i) if self.notes_mode => self.note_at(i, digit),
             Some(i) => self.enter_at(i, digit),
             None => EnterOutcome::Ignored,
+        }
+    }
+
+    /// Adds `digit` to the notes of cell `index`, or removes it if it is there.
+    /// Only an empty cell takes notes, and only of digits still to be placed.
+    fn note_at(&mut self, index: u8, digit: u8) -> EnterOutcome {
+        let i = usize::from(index);
+        if self.status != GameStatus::Playing
+            || !(1..=9).contains(&digit)
+            || self.value(i) != 0
+            || self.is_complete(digit)
+        {
+            return EnterOutcome::Ignored;
+        }
+        self.notes[i] ^= note_bit(digit);
+        EnterOutcome::Noted
+    }
+
+    /// Whether all nine of `digit` are on the board as givens or correct entries.
+    fn is_complete(&self, digit: u8) -> bool {
+        (0..CELLS)
+            .filter(|&i| self.puzzle[i].max(self.entries[i]) == digit)
+            .count()
+            == 9
+    }
+
+    /// Removes the notes that the correct `digit` just placed in cell `i` rules
+    /// out: all of that cell's, and `digit` in its row, column and box, or
+    /// everywhere once the digit is complete.
+    fn tidy_notes(&mut self, i: usize, digit: u8) {
+        self.notes[i] = 0;
+        let everywhere = self.is_complete(digit);
+        for (k, notes) in self.notes.iter_mut().enumerate() {
+            if everywhere || is_peer(i, k) {
+                *notes &= !note_bit(digit);
+            }
         }
     }
 
@@ -327,6 +423,7 @@ impl Session {
             self.entries[i] = digit;
             self.wrong[i] = 0;
             self.empty_left -= 1;
+            self.tidy_notes(i, digit);
             self.last_error = None;
             if self.empty_left == 0 {
                 self.status = GameStatus::Won;
@@ -344,21 +441,26 @@ impl Session {
         }
     }
 
-    /// Clears the wrong digit in the selected cell. Returns false (and does
-    /// nothing) if there is no selection, the cell holds no wrong digit, or the
-    /// game is not being played. Mistakes and error feedback are unchanged.
+    /// Clears the wrong digit in the selected cell, which brings back the notes
+    /// under it. In an empty cell, clears its notes. Returns false (and does
+    /// nothing) if there is no selection, the cell holds neither, or the game is
+    /// not being played. Mistakes and error feedback are unchanged.
     pub fn erase(&mut self) -> bool {
         let Some(i) = self.selected.map(usize::from) else {
             return false;
         };
-        if self.status != GameStatus::Playing || self.wrong[i] == 0 {
+        if self.status != GameStatus::Playing {
             return false;
         }
-        self.wrong[i] = 0;
-        true
+        if self.wrong[i] != 0 {
+            self.wrong[i] = 0;
+            return true;
+        }
+        // Locked cells never have notes, so this leaves them alone.
+        std::mem::take(&mut self.notes[i]) != 0
     }
 
-    /// Resets the same puzzle (entries and mistakes cleared). Returns false if
+    /// Resets the same puzzle (entries, notes and mistakes cleared, notes mode off). Returns false if
     /// Restart is not available (i.e. the game is won).
     pub fn restart(&mut self) -> bool {
         if !self.can(GameAction::Restart) {
@@ -399,6 +501,10 @@ impl Session {
         GameSnapshot {
             givens: self.puzzle.iter().map(|&v| v != 0).collect(),
             wrong: self.wrong.iter().map(|&v| v != 0).collect(),
+            notes: (0..CELLS)
+                .map(|i| if cells[i] == 0 { self.notes[i] } else { 0 })
+                .collect(),
+            notes_mode: self.notes_mode,
             cells,
             selected: self.selected,
             mistakes: self.mistakes,
@@ -412,6 +518,20 @@ impl Session {
             last_difficulty: self.last_difficulty,
         }
     }
+}
+
+/// A set of notes with all nine digits.
+const ALL_NOTES: u16 = 0b1_1111_1111;
+
+/// The bit that stands for `digit` (1 to 9) in a set of notes.
+fn note_bit(digit: u8) -> u16 {
+    1 << (digit - 1)
+}
+
+/// Whether two different cells share a row, column or box.
+fn is_peer(a: usize, b: usize) -> bool {
+    let ((ra, ca), (rb, cb)) = ((a / 9, a % 9), (b / 9, b % 9));
+    a != b && (ra == rb || ca == cb || (ra / 3 == rb / 3 && ca / 3 == cb / 3))
 }
 
 #[cfg(test)]
@@ -947,5 +1067,243 @@ mod tests {
         .unwrap();
         assert_eq!(r.snapshot().difficulty, Difficulty::Easy);
         assert_eq!(r.snapshot().last_difficulty, Difficulty::Hard);
+    }
+
+    // ---- add-notes tasks 2.1 to 2.3: notes ----
+
+    /// Writes `digits` as notes in cell `i`, and leaves notes mode as it was.
+    fn note(s: &mut Session, i: u8, digits: &[u8]) {
+        let was_on = s.notes_mode();
+        if !was_on {
+            assert!(s.toggle_notes_mode());
+        }
+        s.select(i);
+        for &d in digits {
+            assert_eq!(s.enter(d), EnterOutcome::Noted, "note {d} in cell {i}");
+        }
+        if !was_on {
+            assert!(s.toggle_notes_mode());
+        }
+    }
+
+    /// The notes the apps see in cell `i`.
+    fn notes_at(s: &Session, i: u8) -> Vec<u8> {
+        let mask = s.snapshot().notes[usize::from(i)];
+        (1..=9).filter(|d| mask & (1 << (d - 1)) != 0).collect()
+    }
+
+    #[test]
+    fn notes_mode_starts_off_and_switches() {
+        let mut s = session();
+        assert!(!s.snapshot().notes_mode);
+        assert!(s.toggle_notes_mode());
+        assert!(s.snapshot().notes_mode);
+        assert!(s.toggle_notes_mode());
+        assert!(!s.snapshot().notes_mode);
+    }
+
+    #[test]
+    fn notes_mode_switches_only_while_playing() {
+        let mut none = Session::no_game(Difficulty::Easy);
+        assert!(!none.toggle_notes_mode());
+        assert!(!none.notes_mode());
+
+        let mut won = session();
+        fill_all(&mut won);
+        assert!(!won.toggle_notes_mode());
+        assert!(!won.notes_mode());
+
+        let mut lost = session();
+        for k in 1..=3 {
+            lost.enter_at(2, nth_wrong(&lost, 2, k));
+        }
+        assert!(!lost.toggle_notes_mode());
+        assert!(!lost.notes_mode());
+    }
+
+    #[test]
+    fn a_digit_entered_in_notes_mode_is_a_note_and_never_a_mistake() {
+        let mut s = session();
+        let before = s.snapshot();
+        s.toggle_notes_mode();
+        s.select(2); // solution 4
+        assert_eq!(s.enter(9), EnterOutcome::Noted);
+        let snap = s.snapshot();
+        assert_eq!(notes_at(&s, 2), [9]);
+        assert_eq!(snap.cells, before.cells);
+        assert_eq!(snap.mistakes, 0);
+        assert_eq!(snap.last_error, None);
+        assert_eq!(snap.error_seq, 0);
+        assert_eq!(snap.remaining, before.remaining);
+        assert_eq!(snap.status, GameStatus::Playing);
+    }
+
+    #[test]
+    fn entering_a_note_again_removes_it() {
+        let mut s = session();
+        note(&mut s, 2, &[4, 7, 4]);
+        assert_eq!(notes_at(&s, 2), [7]);
+    }
+
+    #[test]
+    fn notes_are_not_judged() {
+        let mut s = session();
+        note(&mut s, 2, &[5]); // row 1 already has a 5
+        assert_eq!(notes_at(&s, 2), [5]);
+    }
+
+    #[test]
+    fn notes_mode_ignores_filled_cells() {
+        let mut s = session();
+        s.enter_at(2, 4); // correct
+        let d = nth_wrong(&s, 3, 1);
+        s.enter_at(3, d); // wrong
+        s.toggle_notes_mode();
+        for i in [0, 2, 3] {
+            s.select(i);
+            let before = s.clone();
+            for digit in 1..=9 {
+                assert_eq!(s.enter(digit), EnterOutcome::Ignored, "{digit} in cell {i}");
+            }
+            assert_eq!(s, before);
+        }
+    }
+
+    #[test]
+    fn notes_mode_ignores_bad_digits_and_no_selection() {
+        let mut s = session();
+        s.toggle_notes_mode();
+        assert_eq!(s.enter(4), EnterOutcome::Ignored);
+        s.select(2);
+        assert_eq!(s.enter(0), EnterOutcome::Ignored);
+        assert_eq!(s.enter(10), EnterOutcome::Ignored);
+        assert_eq!(s.notes(), &[0; CELLS]);
+    }
+
+    #[test]
+    fn a_completed_digit_cannot_be_noted() {
+        let mut s = session();
+        for i in 0..CELLS {
+            if s.solution[i] == 6 && s.value(i) == 0 {
+                s.enter_at(i as u8, 6);
+            }
+        }
+        assert_eq!(s.snapshot().remaining[5], 0);
+        s.toggle_notes_mode();
+        s.select(2);
+        assert_eq!(s.enter(6), EnterOutcome::Ignored);
+        assert_eq!(notes_at(&s, 2), [0u8; 0]);
+    }
+
+    #[test]
+    fn notes_stay_visible_but_fixed_after_losing() {
+        let mut s = session();
+        note(&mut s, 2, &[1, 4]);
+        // On, so the 4 below would be a note. `enter_at` writes digits in either mode.
+        s.toggle_notes_mode();
+        for k in 1..=3 {
+            s.enter_at(3, nth_wrong(&s, 3, k));
+        }
+        assert_eq!(s.status(), GameStatus::Lost);
+        assert!(s.notes_mode());
+        s.select(2);
+        let before = s.clone();
+        assert_eq!(s.enter(4), EnterOutcome::Ignored);
+        assert!(!s.erase());
+        assert_eq!(s, before);
+        assert_eq!(notes_at(&s, 2), [1, 4]);
+    }
+
+    #[test]
+    fn a_correct_digit_tidies_its_row_column_and_box_only() {
+        let mut s = session();
+        note(&mut s, 3, &[2, 6]); // the cell itself (solution 6)
+        note(&mut s, 7, &[1, 6]); // same row
+        note(&mut s, 57, &[5, 6]); // same column
+        note(&mut s, 23, &[2, 6]); // same box
+        note(&mut s, 40, &[5, 6]); // none of them
+        s.enter_at(3, 6);
+        assert_eq!(s.notes()[3], 0);
+        assert_eq!(notes_at(&s, 7), [1]);
+        assert_eq!(notes_at(&s, 57), [5]);
+        assert_eq!(notes_at(&s, 23), [2]);
+        assert_eq!(notes_at(&s, 40), [5, 6]);
+    }
+
+    #[test]
+    fn a_wrong_digit_hides_notes_and_erase_brings_them_back() {
+        let mut s = session();
+        note(&mut s, 2, &[1, 4]);
+        note(&mut s, 7, &[1, 2]);
+        s.select(2);
+        assert_eq!(s.enter(1), EnterOutcome::Wrong);
+        assert_eq!(
+            s.snapshot().notes[2],
+            0,
+            "a cell with a digit shows no notes"
+        );
+        assert_eq!(notes_at(&s, 7), [1, 2], "a wrong digit tidies nothing");
+        assert!(s.erase());
+        assert_eq!(s.value(2), 0);
+        assert_eq!(notes_at(&s, 2), [1, 4]);
+        assert_eq!(s.mistakes(), 1);
+    }
+
+    #[test]
+    fn hidden_notes_are_tidied_too() {
+        let mut s = session();
+        note(&mut s, 2, &[2, 6]);
+        s.enter_at(2, 2); // wrong
+        s.enter_at(3, 6); // correct, same row
+        s.select(2);
+        assert!(s.erase());
+        assert_eq!(notes_at(&s, 2), [2]);
+    }
+
+    #[test]
+    fn the_last_of_a_digit_removes_it_from_every_cell() {
+        let mut s = session();
+        let sixes: Vec<usize> = (0..CELLS)
+            .filter(|&i| s.solution[i] == 6 && s.value(i) == 0)
+            .collect();
+        let (&last, rest) = sixes.split_last().unwrap();
+        for &i in rest {
+            s.enter_at(i as u8, 6);
+        }
+        // Noted after its own row, column and box had their 6.
+        let far = (0..CELLS)
+            .find(|&i| s.value(i) == 0 && !is_peer(i, last) && i != last)
+            .unwrap() as u8;
+        note(&mut s, far, &[2, 6]);
+        assert_eq!(s.enter_at(last as u8, 6), EnterOutcome::Correct);
+        assert_eq!(notes_at(&s, far), [2]);
+    }
+
+    #[test]
+    fn erase_clears_all_notes_of_an_empty_cell() {
+        let mut s = session();
+        note(&mut s, 2, &[1, 2, 4]);
+        note(&mut s, 7, &[1]);
+        s.select(2);
+        assert!(s.erase());
+        assert_eq!(notes_at(&s, 2), [0u8; 0]);
+        assert_eq!(notes_at(&s, 7), [1]);
+        assert_eq!(s.mistakes(), 0);
+    }
+
+    #[test]
+    fn restart_and_new_game_clear_notes_and_turn_the_mode_off() {
+        let mut s = session();
+        note(&mut s, 2, &[1, 4]);
+        s.toggle_notes_mode();
+        assert!(s.restart());
+        assert_eq!(s.notes(), &[0; CELLS]);
+        assert!(!s.notes_mode());
+
+        note(&mut s, 2, &[1, 4]);
+        s.toggle_notes_mode();
+        assert!(s.start_new(puzzle()));
+        assert_eq!(s.notes(), &[0; CELLS]);
+        assert!(!s.notes_mode());
     }
 }

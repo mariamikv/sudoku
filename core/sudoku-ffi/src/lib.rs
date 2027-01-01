@@ -54,6 +54,11 @@ pub struct GameSnapshot {
     pub givens: Vec<bool>,
     /// 81 flags, true = the cell holds a wrong digit (stays until erased or replaced).
     pub wrong: Vec<bool>,
+    /// 81 sets of notes, 0 = none: bit `d - 1` is set when digit `d` is noted.
+    /// Always 0 for a cell that shows a digit.
+    pub notes: Vec<u16>,
+    /// Whether `enter` writes notes instead of digits.
+    pub notes_mode: bool,
     pub selected: Option<u8>,
     pub mistakes: u8,
     pub max_mistakes: u8,
@@ -116,6 +121,8 @@ impl From<core::GameSnapshot> for GameSnapshot {
             cells: s.cells,
             givens: s.givens,
             wrong: s.wrong,
+            notes: s.notes,
+            notes_mode: s.notes_mode,
             selected: s.selected,
             mistakes: s.mistakes,
             max_mistakes: s.max_mistakes,
@@ -173,13 +180,20 @@ impl GameController {
         self.lock().select(index).into()
     }
 
-    /// Enters `digit` (1..=9) into the selected cell.
+    /// Switches notes mode: while it is on, `enter` writes notes. Ignored
+    /// unless a game is being played.
+    pub fn toggle_notes_mode(&self) -> GameSnapshot {
+        self.lock().toggle_notes_mode().into()
+    }
+
+    /// Enters `digit` (1..=9) into the selected cell. In notes mode it adds the
+    /// digit to the cell's notes, or removes it, which is never a mistake.
     pub fn enter(&self, digit: u8) -> GameSnapshot {
         self.lock().enter(digit).into()
     }
 
-    /// Clears the wrong digit in the selected cell. Never removes a given or a
-    /// correct digit, and never gives a mistake back.
+    /// Clears the wrong digit in the selected cell, or its notes if it is empty.
+    /// Never removes a given or a correct digit, and never gives a mistake back.
     pub fn erase(&self) -> GameSnapshot {
         self.lock().erase().into()
     }
@@ -258,6 +272,38 @@ mod tests {
         assert!(!s.wrong[i]);
         assert_eq!(s.cells[i], 0);
         assert_eq!(s.mistakes, 1);
+    }
+
+    #[test]
+    fn notes_mode_writes_notes_that_survive_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = controller(dir.path());
+        let s = c.new_game(Difficulty::Easy);
+        assert_eq!(s.notes, vec![0; 81]);
+        assert!(!s.notes_mode);
+        let i = s.cells.iter().position(|&v| v == 0).unwrap();
+        // Two digits still to be placed, so both can be noted.
+        let open: Vec<u8> = (1..=9)
+            .filter(|&d| s.remaining[usize::from(d) - 1] > 0)
+            .take(2)
+            .collect();
+        let bits = open.iter().fold(0u16, |m, d| m | 1 << (d - 1));
+
+        c.select(i as u8);
+        assert!(c.toggle_notes_mode().notes_mode);
+        c.enter(open[0]);
+        let s = c.enter(open[1]);
+        assert_eq!(s.notes[i], bits);
+        assert_eq!(s.cells[i], 0);
+        assert_eq!(s.mistakes, 0);
+        drop(c);
+
+        let c = controller(dir.path());
+        assert_eq!(c.snapshot().notes[i], bits);
+        assert!(c.snapshot().notes_mode);
+        c.select(i as u8);
+        assert_eq!(c.erase().notes[i], 0);
+        assert!(!c.toggle_notes_mode().notes_mode);
     }
 
     #[test]
