@@ -5,6 +5,8 @@ import io.github.mariamikv.sudoku.core.Difficulty
 import io.github.mariamikv.sudoku.core.GameControllerInterface
 import io.github.mariamikv.sudoku.core.GameSnapshot
 import io.github.mariamikv.sudoku.core.GameStatus
+import io.github.mariamikv.sudoku.core.Platform
+import io.github.mariamikv.sudoku.core.PlayCountsMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -70,6 +72,10 @@ class GameViewModelTest {
         override fun restart() = record("restart")
         override fun select(index: UByte) = record("select($index)")
         override fun snapshot() = record("snapshot")
+        override fun sharingPlayCounts() = false
+        override fun setSharingPlayCounts(on: Boolean) = on
+        override fun nextPlayCounts(appVersion: String, platform: Platform, debug: Boolean): PlayCountsMessage? = null
+        override fun playCountsDelivered(lastId: ULong) = Unit
     }
 
     private fun TestScope.viewModel(engine: FakeEngine) =

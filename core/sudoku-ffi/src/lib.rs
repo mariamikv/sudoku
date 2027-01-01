@@ -70,6 +70,21 @@ pub struct GameSnapshot {
     pub last_difficulty: Difficulty,
 }
 
+/// The app that sends play counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum Platform {
+    Android,
+    Ios,
+}
+
+/// Play counts ready to send: POST `body` (JSON) to the counter, then pass
+/// `last_id` to `play_counts_delivered` once it has answered.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct PlayCountsMessage {
+    pub body: String,
+    pub last_id: u64,
+}
+
 impl From<core::Difficulty> for Difficulty {
     fn from(d: core::Difficulty) -> Self {
         match d {
@@ -86,6 +101,15 @@ impl From<Difficulty> for core::Difficulty {
             Difficulty::Easy => Self::Easy,
             Difficulty::Medium => Self::Medium,
             Difficulty::Hard => Self::Hard,
+        }
+    }
+}
+
+impl From<Platform> for core::Platform {
+    fn from(p: Platform) -> Self {
+        match p {
+            Platform::Android => Self::Android,
+            Platform::Ios => Self::Ios,
         }
     }
 }
@@ -195,6 +219,39 @@ impl GameController {
     /// the main thread.
     pub fn new_game(&self, difficulty: Difficulty) -> GameSnapshot {
         self.lock().new_game(difficulty.into()).into()
+    }
+
+    /// Whether the player shares play counts. Off until they turn it on.
+    pub fn sharing_play_counts(&self) -> bool {
+        self.lock().play_counts().is_on()
+    }
+
+    /// Turns sharing on or off and returns the state now in effect. Off also
+    /// deletes everything that waits to be sent.
+    pub fn set_sharing_play_counts(&self, on: bool) -> bool {
+        self.lock().play_counts_mut().set_on(on)
+    }
+
+    /// The next play counts to send, or `None` while sharing is off or nothing
+    /// waits. `app_version` has the form 1.2.3.
+    pub fn next_play_counts(
+        &self,
+        app_version: String,
+        platform: Platform,
+        debug: bool,
+    ) -> Option<PlayCountsMessage> {
+        self.lock()
+            .play_counts()
+            .next_message(&app_version, platform.into(), debug)
+            .map(|m| PlayCountsMessage {
+                body: m.body,
+                last_id: m.last_id,
+            })
+    }
+
+    /// The counter has answered for the events up to `last_id`: remove them.
+    pub fn play_counts_delivered(&self, last_id: u64) {
+        self.lock().play_counts_mut().delivered(last_id);
     }
 
     /// The last save failure, if the last save failed (for logging only).
@@ -308,6 +365,45 @@ mod tests {
         assert_eq!(fresh.mistakes, 0);
         assert_eq!(fresh.difficulty, Difficulty::Hard);
         assert_eq!(fresh.last_difficulty, Difficulty::Hard);
+    }
+
+    #[test]
+    fn play_counts_from_the_switch_to_delivery() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = controller(dir.path());
+        let next = |c: &GameController| c.next_play_counts("1.0".into(), Platform::Ios, true);
+        assert!(!c.sharing_play_counts());
+        c.new_game(Difficulty::Hard);
+        assert_eq!(next(&c), None, "nothing while off");
+
+        assert!(c.set_sharing_play_counts(true));
+        assert!(c.sharing_play_counts());
+        c.new_game(Difficulty::Easy);
+        let message = next(&c).expect("a started game waits");
+        assert_eq!(
+            message.body,
+            concat!(
+                r#"{"app":"1.0","platform":"ios","debug":true,"#,
+                r#""counts":[{"level":"easy","event":"started","mistakes":0,"retry":false}]}"#
+            )
+        );
+        c.play_counts_delivered(message.last_id);
+        assert_eq!(next(&c), None, "delivered");
+
+        c.new_game(Difficulty::Easy);
+        assert!(!c.set_sharing_play_counts(false));
+        assert!(!c.sharing_play_counts());
+        assert_eq!(next(&c), None, "off removes what waited");
+    }
+
+    #[test]
+    fn platforms_have_their_own_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let c = controller(dir.path());
+        c.set_sharing_play_counts(true);
+        c.new_game(Difficulty::Easy);
+        let android = c.next_play_counts("0.3.0".into(), Platform::Android, false);
+        assert!(android.unwrap().body.contains(r#""platform":"android""#));
     }
 
     #[test]

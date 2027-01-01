@@ -30,6 +30,8 @@ import io.github.mariamikv.sudoku.core.GameAction
 import io.github.mariamikv.sudoku.core.GameControllerInterface
 import io.github.mariamikv.sudoku.core.GameSnapshot
 import io.github.mariamikv.sudoku.core.GameStatus
+import io.github.mariamikv.sudoku.core.Platform
+import io.github.mariamikv.sudoku.core.PlayCountsMessage
 import io.github.mariamikv.sudoku.settings.ThemePreference
 import io.github.mariamikv.sudoku.settings.ThemeRepository
 import io.github.mariamikv.sudoku.ui.SudokuApp
@@ -306,6 +308,10 @@ private object GameInProgress : GameControllerInterface {
     override fun restart() = game
     override fun select(index: UByte) = game
     override fun snapshot() = game
+    override fun sharingPlayCounts() = false
+    override fun setSharingPlayCounts(on: Boolean) = false
+    override fun nextPlayCounts(appVersion: String, platform: Platform, debug: Boolean): PlayCountsMessage? = null
+    override fun playCountsDelivered(lastId: ULong) = Unit
 }
 
 private object SystemTheme : ThemeRepository {

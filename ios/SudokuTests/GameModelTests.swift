@@ -222,6 +222,10 @@ final class FakeEngine: GameControllerProtocol, @unchecked Sendable {
     func enter(digit: UInt8) -> GameSnapshot { record("enter(\(digit))") }
     func erase() -> GameSnapshot { record("erase") }
     func lastSaveError() -> String? { nil }
+    func sharingPlayCounts() -> Bool { false }
+    func setSharingPlayCounts(on: Bool) -> Bool { on }
+    func nextPlayCounts(appVersion: String, platform: Platform, debug: Bool) -> PlayCountsMessage? { nil }
+    func playCountsDelivered(lastId: UInt64) {}
     func newGame(difficulty: Difficulty) -> GameSnapshot { record("newGame(\(difficulty))") }
     func restart() -> GameSnapshot { record("restart") }
     func select(index: UInt8) -> GameSnapshot { record("select(\(index))") }
