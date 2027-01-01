@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Screens pushed over Home (app-shell spec, "Navigation"). Every launch starts on Home.
 enum Route: Hashable {
@@ -11,6 +12,7 @@ enum Route: Hashable {
 /// navigation, open sheets and the theme choice are UI state only.
 struct RootView: View {
     @ObservedObject var model: GameModel
+    @ObservedObject var playCounts: PlayCounts
     @State private var path: [Route] = []
     @State private var settingsOpen = false
     @Environment(\.openURL) private var openURL
@@ -57,6 +59,8 @@ struct RootView: View {
         .sheet(isPresented: $settingsOpen) {
             SettingsSheet(
                 theme: theme,
+                sharingPlayCounts: playCounts.sharing,
+                onSharePlayCounts: playCounts.setSharing,
                 onPrivacy: { openURL(PrivacyPolicy.url) },
                 onClose: { settingsOpen = false }
             )
@@ -65,6 +69,11 @@ struct RootView: View {
             .preferredColorScheme(theme.wrappedValue.colorScheme)
         }
         .overlay { LaunchOverlay(ready: model.snapshot != nil) }
+        // After launch, and each time the app comes back to the front.
+        .onAppear { playCounts.onAppInFront() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            playCounts.onAppInFront()
+        }
         .preferredColorScheme(theme.wrappedValue.colorScheme)
     }
 }

@@ -1,0 +1,9 @@
+// The play counter's host name (server/README.md), without "https://": a double
+// slash starts a comment in this file format. Without it the app has no play
+// counts switch, counts nothing and sends nothing.
+//
+// Don't fill it in here. Put this line into PlayCounts.local.xcconfig, which is
+// not in git:
+//   SUDOKU_PLAY_COUNTS_HOST = sudoku-play-counts.example.workers.dev
+SUDOKU_PLAY_COUNTS_HOST =
+#include? "PlayCounts.local.xcconfig"

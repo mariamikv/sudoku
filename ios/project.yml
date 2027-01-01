@@ -38,6 +38,11 @@ targets:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark
           UIImageRespectsSafeAreaInsets: true
+        PlayCountsHost: $(SUDOKU_PLAY_COUNTS_HOST)
+    # The play counter's address, from a file that is not in git (see README.md).
+    configFiles:
+      Debug: PlayCounts.xcconfig
+      Release: PlayCounts.xcconfig
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.mariamikv.sudoku

@@ -5,6 +5,9 @@ import Foundation
 /// Holds no game rules. Every intent runs on one serial background queue (each
 /// move writes the save file), so moves are applied in the order they were
 /// made, and the result is published on the main thread.
+///
+/// `onGameStartedOrEnded` is called after a new game starts and after a game is
+/// solved or lost: the moments to send play counts.
 @MainActor
 final class GameModel: ObservableObject {
     static let cells = 81
@@ -25,9 +28,14 @@ final class GameModel: ObservableObject {
     var homeOffer: HomeOffer? { snapshot.map(HomeOffer.init) }
 
     private let worker: Worker
+    private let onGameStartedOrEnded: @MainActor () -> Void
 
-    init(makeEngine: @escaping @Sendable () -> GameControllerProtocol) {
+    init(
+        makeEngine: @escaping @Sendable () -> GameControllerProtocol,
+        onGameStartedOrEnded: @escaping @MainActor () -> Void = {}
+    ) {
         worker = Worker(makeEngine: makeEngine)
+        self.onGameStartedOrEnded = onGameStartedOrEnded
         perform { $0.snapshot() }
     }
 
@@ -67,7 +75,7 @@ final class GameModel: ObservableObject {
         guard !generating else { return }
         generating = true
         levelSheetVisible = false
-        perform { $0.newGame(difficulty: level) }
+        perform(started: true) { $0.newGame(difficulty: level) }
     }
 
     /// Resolves once every intent sent so far has been applied and published.
@@ -79,14 +87,18 @@ final class GameModel: ObservableObject {
         }
     }
 
-    private func perform(_ action: @escaping @Sendable (GameControllerProtocol) -> GameSnapshot) {
+    private func perform(
+        started: Bool = false, _ action: @escaping @Sendable (GameControllerProtocol) -> GameSnapshot
+    ) {
         let worker = worker
         worker.queue.async { [weak self] in
             let next = action(worker.engine)
             DispatchQueue.main.async {
                 guard let self else { return }
+                let wasPlaying = self.snapshot?.status == .playing
                 self.snapshot = next
                 self.generating = false
+                if started || (wasPlaying && next.status != .playing) { self.onGameStartedOrEnded() }
             }
         }
     }

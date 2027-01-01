@@ -88,6 +88,35 @@ final class GameModelTests: XCTestCase {
         XCTAssertTrue(engine.calls.contains("newGame(easy)"))
     }
 
+    /// play-counts "Sending": a new game and the end of a game are moments to send.
+    func testTellsWhenAGameStartsOrEnds() async {
+        var told = 0
+        let engine = FakeEngine(next: snap(status: .lost))
+        let model = GameModel(makeEngine: { engine }, onGameStartedOrEnded: { told += 1 })
+        await model.settle()
+        XCTAssertEqual(told, 0, "opening an ended game is neither")
+
+        engine.next = snap(status: .playing)
+        model.newGame(level: .easy)
+        await model.settle()
+        XCTAssertEqual(told, 1, "started")
+
+        model.select(3)
+        model.enter(4)
+        model.erase()
+        model.restart()
+        await model.settle()
+        XCTAssertEqual(told, 1, "moves in between")
+
+        engine.next = snap(status: .won)
+        model.enter(5)
+        await model.settle()
+        XCTAssertEqual(told, 2, "ended")
+        model.select(3)
+        await model.settle()
+        XCTAssertEqual(told, 2, "only once")
+    }
+
     func testLatestSnapshotWins() async {
         let engine = FakeEngine()
         let model = GameModel(makeEngine: { engine })
