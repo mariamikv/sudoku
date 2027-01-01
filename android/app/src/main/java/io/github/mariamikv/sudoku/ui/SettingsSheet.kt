@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,6 +25,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -47,8 +50,9 @@ import io.github.mariamikv.sudoku.ui.theme.Space
 
 /**
  * app-shell "Settings Sheet": the theme (System / Light / Dark, a radio group
- * with a check mark on the choice) and the About rows, which hand over to other
- * apps. The theme applies at once. Close, the scrim, a swipe down or Back close
+ * with a check mark on the choice), the play counts switch, and the About rows,
+ * which hand over to other apps. [sharingPlayCounts] is `null` in builds without a
+ * counter address, which have no switch. The theme applies at once. Close, the scrim, a swipe down or Back close
  * the sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,6 +60,8 @@ import io.github.mariamikv.sudoku.ui.theme.Space
 fun SettingsSheet(
     theme: ThemePreference,
     onTheme: (ThemePreference) -> Unit,
+    sharingPlayCounts: Boolean?,
+    onSharePlayCounts: (Boolean) -> Unit,
     onRate: () -> Unit,
     onShare: () -> Unit,
     onFeedback: () -> Unit,
@@ -100,6 +106,13 @@ fun SettingsSheet(
                 ThemeControl(theme, onTheme)
             }
 
+            if (sharingPlayCounts != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+                    SectionLabel(stringResource(R.string.privacy))
+                    PlayCountsSwitch(sharingPlayCounts, onSharePlayCounts)
+                }
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
                 SectionLabel(stringResource(R.string.about))
                 AboutRow(R.drawable.ic_star, R.string.rate_app, "rate", onRate)
@@ -108,6 +121,50 @@ fun SettingsSheet(
                 AboutRow(R.drawable.ic_shield, R.string.privacy_policy, "privacy", onPrivacy)
             }
         }
+    }
+}
+
+/** The play counts choice: the whole card is one switch, read out with its explanation. */
+@Composable
+private fun PlayCountsSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    val c = LocalSudokuColors.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(shape)
+            .background(c.raised)
+            .border(1.dp, c.rule, shape)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .padding(start = Space.s4, end = Space.s3, top = Space.s3, bottom = Space.s3)
+            .testTag("play_counts"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.s3),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s1)) {
+            Text(
+                stringResource(R.string.play_counts),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            )
+            Text(
+                stringResource(R.string.play_counts_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.textMuted,
+            )
+        }
+        Switch(
+            checked = on,
+            onCheckedChange = null, // the card takes the taps
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = c.onPrimary,
+                checkedTrackColor = c.primary,
+                checkedBorderColor = c.primary,
+                uncheckedThumbColor = c.handle,
+                uncheckedTrackColor = c.track,
+                uncheckedBorderColor = c.handle,
+            ),
+        )
     }
 }
 

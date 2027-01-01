@@ -53,6 +53,14 @@ Without a key the bundle is built unsigned (Play rejects it). A half-filled conf
 fails the build and names the missing values. Raise `versionCode` in
 `app/build.gradle.kts` for every upload.
 
+## Play counts
+
+The **Share anonymous play counts** switch shows only in builds that know the address of the
+counter ([`../server`](../server/README.md)). Copy `play-counts.properties.example` to
+`play-counts.properties` (git-ignored) and fill in `url`, or set `SUDOKU_PLAY_COUNTS_URL`.
+Without it the app counts nothing and makes no connection. **Release builds need it**: check that
+the switch is in Settings before uploading. Debug builds are counted apart and left out of the report.
+
 ## Structure
 
 | File | Role |
@@ -62,6 +70,7 @@ fails the build and names the missing values. Raise `versionCode` in
 | `ui/GameScreen.kt` | Layout (portrait column / landscape side-by-side), header, popups, error feedback |
 | `ui/Board.kt` | 9×9 grid, highlights, red wrong-digit flash, accessibility labels |
 | `ui/NumberPad.kt` | 1–9 keys with remaining counts |
+| `playcounts/` | Sends the optional play counts that the core has counted |
 | `ui/AboutLinks.kt` | Settings → About rows: Play listing, share sheet, feedback email |
 | `ui/Haptics.kt` | `REJECT` haptic on a mistake, a 150 ms buzz on the third |
 

@@ -18,6 +18,7 @@ import androidx.navigation.compose.rememberNavController
 import io.github.mariamikv.sudoku.GameViewModel
 import io.github.mariamikv.sudoku.SettingsViewModel
 import io.github.mariamikv.sudoku.core.GameStatus
+import io.github.mariamikv.sudoku.playcounts.PlayCounts
 import kotlinx.serialization.Serializable
 
 /** Screens (app-shell spec, "Navigation"). Every launch starts on Home. */
@@ -35,10 +36,12 @@ import kotlinx.serialization.Serializable
 fun SudokuApp(
     viewModel: GameViewModel,
     settings: SettingsViewModel,
+    playCounts: PlayCounts,
     navController: NavHostController = rememberNavController(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val theme by settings.theme.collectAsStateWithLifecycle()
+    val sharingPlayCounts by playCounts.sharing.collectAsStateWithLifecycle()
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     val backStack by navController.currentBackStackEntryAsState()
     val context = LocalContext.current
@@ -80,6 +83,8 @@ fun SudokuApp(
         SettingsSheet(
             theme = theme,
             onTheme = settings::setTheme,
+            sharingPlayCounts = sharingPlayCounts,
+            onSharePlayCounts = playCounts::setSharing,
             onRate = { openPlayListing(context) },
             onShare = { shareApp(context) },
             onFeedback = { sendFeedback(context) },

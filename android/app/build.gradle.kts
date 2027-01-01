@@ -38,6 +38,24 @@ val uploadKey: Map<String, String>? = run {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Play counter address (server/README.md), for example
+// https://sudoku-play-counts.example.workers.dev. Not in git: it comes from
+// android/play-counts.properties (see play-counts.properties.example) or
+// SUDOKU_PLAY_COUNTS_URL. Without it the app has no play counts switch, counts
+// nothing and sends nothing.
+// ---------------------------------------------------------------------------
+
+val playCountsUrl: String = run {
+    val file = rootDir.resolve("play-counts.properties")
+    val props = Properties().apply { if (file.exists()) file.inputStream().use(::load) }
+    val url = (System.getenv("SUDOKU_PLAY_COUNTS_URL") ?: props.getProperty("url")).orEmpty().trim().trimEnd('/')
+    require(url.isEmpty() || Regex("https://[A-Za-z0-9.-]+").matches(url)) {
+        "The play counter address must look like https://name.example.workers.dev, without a path."
+    }
+    url
+}
+
 android {
     namespace = "io.github.mariamikv.sudoku"
     // Compose 1.13 requires compiling against Android 37.1 or newer.
@@ -53,6 +71,7 @@ android {
         versionCode = 2
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "PLAY_COUNTS_URL", "\"$playCountsUrl\"")
     }
 
     signingConfigs {
@@ -82,6 +101,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

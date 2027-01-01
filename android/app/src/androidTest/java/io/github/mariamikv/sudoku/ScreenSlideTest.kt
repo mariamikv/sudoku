@@ -32,10 +32,13 @@ import io.github.mariamikv.sudoku.core.GameSnapshot
 import io.github.mariamikv.sudoku.core.GameStatus
 import io.github.mariamikv.sudoku.core.Platform
 import io.github.mariamikv.sudoku.core.PlayCountsMessage
+import io.github.mariamikv.sudoku.playcounts.PlayCounts
 import io.github.mariamikv.sudoku.settings.ThemePreference
 import io.github.mariamikv.sudoku.settings.ThemeRepository
 import io.github.mariamikv.sudoku.ui.SudokuApp
 import io.github.mariamikv.sudoku.ui.theme.SudokuTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertArrayEquals
@@ -174,11 +177,12 @@ class ScreenSlideTest {
     private fun launchOnHome(direction: LayoutDirection = LayoutDirection.Ltr) {
         val game = GameViewModel(engineFactory = { GameInProgress })
         val settings = SettingsViewModel(SystemTheme)
+        val playCounts = PlayCounts({ GameInProgress }, null, "0.0.0", debug = true, CoroutineScope(Dispatchers.Main))
         compose.setContent {
             SudokuTheme(darkTheme = true) {
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     Box(Modifier.fillMaxSize().background(Color.Magenta).testTag("window")) {
-                        SudokuApp(game, settings)
+                        SudokuApp(game, settings, playCounts)
                     }
                 }
             }

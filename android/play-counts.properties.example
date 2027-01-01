@@ -1,0 +1,3 @@
+# Copy to play-counts.properties (git-ignored) and fill in the address that
+# `npm run deploy` in server/ printed. Without it the app has no play counts switch.
+url=

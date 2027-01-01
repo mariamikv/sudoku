@@ -4,6 +4,9 @@
     <!-- Used only for the error vibration fallback on Android 8–10. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Used only for play counts, and only after the player turns them on in Settings. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- enableOnBackInvokedCallback: the back swipe moves the game screen with the
          finger on Android 14 and 15 too. From Android 16 this is the default. -->
     <application

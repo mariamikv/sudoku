@@ -11,6 +11,9 @@
 /android/local.properties
 # Release signing: the upload key and its passwords stay out of git.
 /android/keystore.properties
+# The play counter's address, so builds from this repository don't add to our counts.
+/android/play-counts.properties
+/ios/PlayCounts.local.xcconfig
 *.jks
 *.keystore
 /android/.idea/

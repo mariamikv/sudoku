@@ -169,6 +169,36 @@ class GameViewModelTest {
         assertEquals(listOf("newGame(EASY)"), engine.calls.filter { it.startsWith("newGame") })
     }
 
+    /** play-counts "Sending": a new game and the end of a game are moments to send. */
+    @Test
+    fun tellsWhenAGameStartsOrEnds() = runTest(dispatcher) {
+        var told = 0
+        val engine = FakeEngine().apply { next = snap(status = GameStatus.LOST) }
+        val vm = GameViewModel({ engine }, dispatcher, onGameStartedOrEnded = { told++ })
+        advanceUntilIdle()
+        assertEquals("opening an ended game is neither", 0, told)
+
+        engine.next = snap(status = GameStatus.PLAYING)
+        vm.newGame(Difficulty.EASY)
+        advanceUntilIdle()
+        assertEquals("started", 1, told)
+
+        vm.select(3)
+        vm.enter(4)
+        vm.erase()
+        vm.restart()
+        advanceUntilIdle()
+        assertEquals("moves in between", 1, told)
+
+        engine.next = snap(status = GameStatus.WON)
+        vm.enter(5)
+        advanceUntilIdle()
+        assertEquals("ended", 2, told)
+        vm.select(3)
+        advanceUntilIdle()
+        assertEquals("only once", 2, told)
+    }
+
     @Test
     fun latestSnapshotWins() = runTest(dispatcher) {
         val engine = FakeEngine()

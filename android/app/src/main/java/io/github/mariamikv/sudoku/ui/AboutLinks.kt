@@ -9,8 +9,8 @@ import io.github.mariamikv.sudoku.R
 
 /*
  * The About rows that hand over to other apps (app-shell "Rate the App",
- * "Share the App", "Send Feedback"). The other app does any network work, so
- * this one needs no internet permission.
+ * "Share the App", "Send Feedback"). The other app does any network work;
+ * this one only connects for play counts (see playcounts/).
  */
 
 /** The app's Google Play page. */

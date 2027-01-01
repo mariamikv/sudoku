@@ -21,9 +21,16 @@ import io.github.mariamikv.sudoku.ui.theme.SudokuTheme
 
 class MainActivity : ComponentActivity() {
 
+    private val playCounts get() = (application as SudokuApplication).playCounts
+
     private val viewModel: GameViewModel by viewModels {
         viewModelFactory {
-            initializer { GameViewModel(engineFactory = { (application as SudokuApplication).game }) }
+            initializer {
+                GameViewModel(
+                    engineFactory = { (application as SudokuApplication).game },
+                    onGameStartedOrEnded = playCounts::onGameStartedOrEnded,
+                )
+            }
         }
     }
 
@@ -61,8 +68,13 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             SudokuTheme(darkTheme = dark) {
-                SudokuApp(viewModel, settings)
+                SudokuApp(viewModel, settings, playCounts)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        playCounts.onAppInFront()
     }
 }

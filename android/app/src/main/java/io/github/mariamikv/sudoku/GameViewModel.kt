@@ -60,10 +60,14 @@ fun GameSnapshot.homeOffer(): HomeOffer =
  * The ViewModel contains no game rules. Every intent runs on one serial
  * background worker (each move writes the save file), so moves are applied in
  * the order they were made.
+ *
+ * [onGameStartedOrEnded] is called on the main thread after a new game starts and
+ * after a game is solved or lost: the moments to send play counts.
  */
 class GameViewModel(
     engineFactory: () -> GameControllerInterface,
     private val worker: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1),
+    private val onGameStartedOrEnded: () -> Unit = {},
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(GameUiState())
@@ -103,13 +107,16 @@ class GameViewModel(
     fun newGame(level: Difficulty) {
         if (_state.value.generating) return
         _state.update { it.copy(generating = true, levelSheetVisible = false) }
-        perform { newGame(level) }
+        perform(started = true) { newGame(level) }
     }
 
-    private fun perform(action: GameControllerInterface.() -> GameSnapshot) {
+    private fun perform(started: Boolean = false, action: GameControllerInterface.() -> GameSnapshot) {
         viewModelScope.launch {
             val snapshot = withContext(worker) { engine.await().action() }
+            val wasPlaying = _state.value.snapshot?.status == GameStatus.PLAYING
             _state.update { it.copy(snapshot = snapshot, generating = false) }
+            val ended = wasPlaying && snapshot.status != GameStatus.PLAYING
+            if (started || ended) onGameStartedOrEnded()
         }
     }
 

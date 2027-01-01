@@ -17,6 +17,9 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="privacy">Privacy</string>
+    <string name="play_counts">Share anonymous play counts</string>
+    <string name="play_counts_hint">Sends the level, your mistakes, how each game goes and the app version. No name, no device ID, no moves.</string>
     <string name="about">About</string>
     <string name="rate_app">Rate the app</string>
     <string name="share_app">Share the app</string>
